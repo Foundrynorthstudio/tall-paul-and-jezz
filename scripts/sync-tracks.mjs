@@ -18,6 +18,29 @@ function playlistIds() {
   return ids;
 }
 
+/** Vibe crates (newest first), then Chill Vibe, then the rest, so daily crates get links first. */
+function searchOrder(playlists) {
+  const names = new Map();
+  if (existsSync(PLAYLISTS_IN)) {
+    const catalog = JSON.parse(readFileSync(PLAYLISTS_IN, "utf8"));
+    for (const entry of catalog.playlists ?? []) {
+      names.set(String(entry?.id ?? "").trim(), String(entry?.name ?? "").toLowerCase().trim());
+    }
+  }
+  const rank = (id) => {
+    const name = names.get(id) ?? "";
+    const vibe = name.match(/^vibe (\d+)$/);
+    if (vibe) return [0, -Number(vibe[1])];
+    const chill = name.match(/^chill vibe (\d+)$/);
+    if (chill) return [1, -Number(chill[1])];
+    return [2, 0];
+  };
+  return Object.entries(playlists)
+    .map(([id, tracks], index) => ({ tracks: tracks ?? [], key: [...rank(id), index] }))
+    .sort((a, b) => a.key[0] - b.key[0] || a.key[1] - b.key[1] || a.key[2] - b.key[2])
+    .map((entry) => entry.tracks);
+}
+
 function loadEnvFile() {
   if (!existsSync(".env")) return;
   for (const line of readFileSync(".env", "utf8").split("\n")) {
@@ -300,7 +323,8 @@ loadEnvFile();
 
 const clientId = process.env.SPOTIFY_CLIENT_ID || "";
 const clientSecret = process.env.SPOTIFY_CLIENT_SECRET || "";
-const youtubeKey = process.env.YOUTUBE_API_KEY || "";
+const skipYoutubeSearch = process.argv.includes("--no-youtube-search");
+const youtubeKey = skipYoutubeSearch ? "" : process.env.YOUTUBE_API_KEY || "";
 const previous = existsSync(OUT) ? JSON.parse(readFileSync(OUT, "utf8")) : { playlists: {} };
 
 if (process.argv.includes("--youtube-only")) {
@@ -321,7 +345,7 @@ if (process.argv.includes("--youtube-only")) {
   let youtubeOpen = true;
   let youtubeFound = 0;
   let looked = 0;
-  for (const tracks of Object.values(playlists)) {
+  for (const tracks of searchOrder(playlists)) {
     for (const track of tracks ?? []) {
       if (!track?.id) continue;
       const cached = youtubeCache.get(track.id);
@@ -385,7 +409,9 @@ if (!appleToken) {
   );
 }
 
-if (!youtubeKey) {
+if (skipYoutubeSearch) {
+  console.log("--no-youtube-search: saved YouTube links are kept, no new searches.");
+} else if (!youtubeKey) {
   console.log("No YOUTUBE_API_KEY. YouTube Music links stay unresolved.");
 }
 
@@ -535,7 +561,7 @@ console.log(`Wrote ${OUT} before YouTube search.`);
 let youtubeOpen = Boolean(youtubeKey);
 let youtubeFound = 0;
 if (youtubeKey) {
-  for (const tracks of Object.values(playlists)) {
+  for (const tracks of searchOrder(playlists)) {
     for (const track of tracks) {
       const cached = youtubeCache.get(track.id);
       if (cached) {

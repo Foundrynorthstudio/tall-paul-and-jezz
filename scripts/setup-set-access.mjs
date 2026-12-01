@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 const ACCOUNT = "5722000f882f8635263687ba35892740";
 const HOST = "tall-paul-and-jezz.pages.dev";
+const SITE_HOSTS = ["tallpaulandjezz.com", "www.tallpaulandjezz.com"];
 const APP_NAME = "Tall Paul and Jezz set desk";
 
 function loadEnvFile() {
@@ -66,6 +67,7 @@ function destinations() {
     `${HOST}/sets/*`,
     `*.${HOST}/sets`,
     `*.${HOST}/sets/*`,
+    ...SITE_HOSTS.flatMap((host) => [`${host}/sets`, `${host}/sets/*`]),
   ];
 }
 

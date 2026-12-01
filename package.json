@@ -8,6 +8,7 @@
     "build": "node scripts/ensure-rekordbox.mjs && tsc --noEmit && vite build && vite build --config vite.sets.config.ts",
     "preview": "vite preview",
     "spotify": "node scripts/sync-spotify.mjs",
+    "spotify-login": "node scripts/spotify-login.mjs",
     "tracks": "node scripts/sync-tracks.mjs",
     "paul": "node scripts/sync-paul.mjs",
     "beatport": "node scripts/sync-beatport.mjs",

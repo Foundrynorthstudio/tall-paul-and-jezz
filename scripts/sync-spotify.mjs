@@ -73,25 +73,43 @@ async function enrichExisting(current) {
   };
 }
 
-async function pullUser(userId, clientId, clientSecret) {
-  const tokenResponse = await fetch("https://accounts.spotify.com/api/token", {
+function saveEnvValue(key, value) {
+  const lines = existsSync(".env") ? readFileSync(".env", "utf8").split("\n") : [];
+  let replaced = false;
+  const next = lines.map((line) => {
+    if (line.trim().startsWith(`${key}=`)) {
+      replaced = true;
+      return `${key}=${value}`;
+    }
+    return line;
+  });
+  if (!replaced) {
+    if (next.length > 0 && next[next.length - 1] === "") next.pop();
+    next.push(`${key}=${value}`, "");
+  }
+  writeFileSync(".env", next.join("\n"));
+}
+
+async function requestToken(clientId, clientSecret, params) {
+  const response = await fetch("https://accounts.spotify.com/api/token", {
     method: "POST",
     headers: {
       Authorization: `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString("base64")}`,
       "Content-Type": "application/x-www-form-urlencoded",
     },
-    body: "grant_type=client_credentials",
+    body: new URLSearchParams(params),
   });
-  if (!tokenResponse.ok) {
-    throw new Error(`Spotify token request failed (${tokenResponse.status}). Check the app credentials.`);
+  if (!response.ok) {
+    throw new Error(`Spotify token request failed (${response.status}). Check the app credentials.`);
   }
-  const tokenBody = await tokenResponse.json();
-  const playlists = [];
-  let url = `https://api.spotify.com/v1/users/${encodeURIComponent(userId)}/playlists?limit=50`;
+  return response.json();
+}
+
+async function pagePlaylists(firstUrl, accessToken, ownerId) {
+  const found = [];
+  let url = firstUrl;
   while (url) {
-    const response = await fetch(url, {
-      headers: { Authorization: `Bearer ${tokenBody.access_token}` },
-    });
+    const response = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
     if (!response.ok) {
       const detail = await response.text();
       throw new Error(`Spotify playlist request failed (${response.status}): ${detail}`);
@@ -99,10 +117,10 @@ async function pullUser(userId, clientId, clientSecret) {
     const body = await response.json();
     for (const item of body.items ?? []) {
       if (!item?.id) continue;
-      if (item.public === false) continue;
-      if (item.owner?.id && item.owner.id !== userId) continue;
-      playlists.push({
+      if (item.owner?.id && item.owner.id !== ownerId) continue;
+      found.push({
         id: item.id,
+        public: item.public !== false,
         name: plain(item.name) || "Playlist",
         description: plain(item.description),
         url: item.external_urls?.spotify || `https://open.spotify.com/playlist/${item.id}`,
@@ -111,28 +129,115 @@ async function pullUser(userId, clientId, clientSecret) {
     }
     url = body.next;
   }
-  return { userId, playlists };
+  return found;
+}
+
+/** Jezz's own playlists via the refresh token saved by npm run spotify-login. */
+async function pullMine(clientId, clientSecret, refreshToken) {
+  const token = await requestToken(clientId, clientSecret, {
+    grant_type: "refresh_token",
+    refresh_token: refreshToken,
+  });
+  if (token.refresh_token && token.refresh_token !== refreshToken) {
+    saveEnvValue("SPOTIFY_REFRESH_TOKEN", token.refresh_token);
+  }
+  const meResponse = await fetch("https://api.spotify.com/v1/me", {
+    headers: { Authorization: `Bearer ${token.access_token}` },
+  });
+  if (!meResponse.ok) throw new Error(`Spotify profile request failed (${meResponse.status}).`);
+  const me = await meResponse.json();
+  const found = await pagePlaylists(
+    "https://api.spotify.com/v1/me/playlists?limit=50",
+    token.access_token,
+    me.id,
+  );
+  return { userId: me.id, found };
+}
+
+async function pullUser(userId, clientId, clientSecret) {
+  const token = await requestToken(clientId, clientSecret, { grant_type: "client_credentials" });
+  const found = await pagePlaylists(
+    `https://api.spotify.com/v1/users/${encodeURIComponent(userId)}/playlists?limit=50`,
+    token.access_token,
+    userId,
+  );
+  return { userId, found };
+}
+
+/** Keeps every entry on file in place, refreshes names, and puts new public ids on top. */
+function mergeCatalog(current, pulled) {
+  const byId = new Map(pulled.found.map((entry) => [entry.id, entry]));
+  const known = new Set();
+  const kept = [];
+  for (const entry of current.playlists ?? []) {
+    const id = playlistId(entry.id);
+    if (!id || known.has(id)) continue;
+    known.add(id);
+    const fresh = byId.get(id);
+    if (fresh && !fresh.public) continue;
+    kept.push(
+      fresh
+        ? {
+            ...entry,
+            id,
+            name: fresh.name || entry.name,
+            description: entry.description || fresh.description,
+            url: entry.url || fresh.url,
+          }
+        : entry,
+    );
+  }
+  const added = [];
+  for (const entry of pulled.found) {
+    if (!entry.public || known.has(entry.id)) continue;
+    known.add(entry.id);
+    const { public: _public, ...rest } = entry;
+    added.push(rest);
+  }
+  return {
+    catalog: { userId: current.userId || pulled.userId, playlists: [...added, ...kept] },
+    added,
+  };
 }
 
 loadEnvFile();
 
 const clientId = process.env.SPOTIFY_CLIENT_ID || "";
 const clientSecret = process.env.SPOTIFY_CLIENT_SECRET || "";
+const refreshToken = process.env.SPOTIFY_REFRESH_TOKEN || "";
 const current = existsSync(OUT) ? JSON.parse(readFileSync(OUT, "utf8")) : { userId: "", playlists: [] };
 const userId = process.env.SPOTIFY_USER_ID || current.userId || "";
 
 let catalog;
-if (clientId && clientSecret && userId) {
+let pulled = null;
+if (clientId && clientSecret && refreshToken) {
   try {
-    catalog = await pullUser(userId, clientId, clientSecret);
-    console.log(`Pulled ${catalog.playlists.length} public playlists owned by ${userId}.`);
+    pulled = await pullMine(clientId, clientSecret, refreshToken);
   } catch (error) {
     const reason = String(error.message ?? "failed").slice(0, 180);
-    console.warn(`Spotify playlist list failed (${reason}). Refreshing the titles already on file.`);
-    catalog = await enrichExisting(current);
-    console.log(`Refreshed titles for ${catalog.playlists.length} playlists via Spotify oEmbed.`);
+    console.warn(`Spotify login list failed (${reason}).`);
   }
+}
+if (!pulled && clientId && clientSecret && userId) {
+  try {
+    pulled = await pullUser(userId, clientId, clientSecret);
+  } catch (error) {
+    const reason = String(error.message ?? "failed").slice(0, 180);
+    console.warn(`Spotify playlist list failed (${reason}).`);
+  }
+}
+
+if (pulled) {
+  const merged = mergeCatalog(current, pulled);
+  catalog = merged.catalog;
+  console.log(
+    `Pulled ${pulled.found.length} playlists owned by ${pulled.userId}; ${merged.added.length} new.`,
+  );
+  for (const entry of merged.added) console.log(`New playlist: ${entry.name} (${entry.id})`);
 } else if ((current.playlists ?? []).length > 0) {
+  if (clientId && clientSecret && !refreshToken) {
+    console.warn("No SPOTIFY_REFRESH_TOKEN. Run npm run spotify-login once so new playlists are found.");
+  }
   catalog = await enrichExisting(current);
   console.log(`Refreshed titles for ${catalog.playlists.length} playlists via Spotify oEmbed.`);
 } else {

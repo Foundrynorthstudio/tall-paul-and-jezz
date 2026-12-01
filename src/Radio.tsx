@@ -108,6 +108,7 @@ export default function Radio({
   const [nowId, setNowId] = useState(latestQueue[0]?.videoId ?? "");
   const [current, setCurrent] = useState(0);
   const [loop, setLoop] = useState<LoopMode>("off");
+  const [minimized, setMinimized] = useState(false);
   const frameRef = useRef<HTMLIFrameElement>(null);
   const picksRef = useRef<HTMLDivElement>(null);
   const nowRef = useRef(nowId);
@@ -119,8 +120,10 @@ export default function Radio({
   const loopSongRef = useRef("");
   const goToRef = useRef<(index: number) => void>(() => {});
   const brokenRef = useRef(new Set<string>());
+  const soundOnRef = useRef(soundOn);
   nowRef.current = nowId;
   loopRef.current = loop;
+  soundOnRef.current = soundOn;
   const now = queue.find((item) => item.videoId === nowId) ?? queue[0] ?? null;
   const embedQueue = startAt > 0 ? [...queue.slice(startAt), ...queue.slice(0, startAt)] : queue;
   const queueKey = `${mode}:${embedQueue.map((item) => item.videoId).join(",")}`;
@@ -152,6 +155,7 @@ export default function Radio({
     setCurrent(start);
     setMode(items.length > 1 ? "playlist" : "track");
     if (loopRef.current === "song") loopSongRef.current = items[safeIndex]?.videoId ?? track.videoId;
+    brokenRef.current.clear();
   };
 
   function goTo(index: number) {
@@ -169,7 +173,11 @@ export default function Radio({
     setNowId(item.videoId);
     setCurrent(0);
     if (next === startAt) {
-      postToPlayer(frameRef.current, "playVideoAt", [0]);
+      const frame = frameRef.current;
+      armPlayer(frame);
+      postToPlayer(frame, "playVideoAt", [0]);
+      holdVolume(frame, soundOnRef.current);
+      postToPlayer(frame, "playVideo");
       return;
     }
     pendingStart.current = 0;
@@ -195,7 +203,9 @@ export default function Radio({
     ignoreUntil.current = Date.now() + 700;
     setCurrent(0);
     const frame = frameRef.current;
+    armPlayer(frame);
     postToPlayer(frame, "seekTo", [0, true]);
+    holdVolume(frame, soundOnRef.current);
     postToPlayer(frame, "playVideo");
   }
 
@@ -221,20 +231,6 @@ export default function Radio({
   }, [queueKey]);
 
   useEffect(() => {
-    const frame = frameRef.current;
-    if (!frame) return;
-    function apply(target: HTMLIFrameElement, ready = false) {
-      armPlayer(target);
-      holdVolume(target, soundOn);
-      postToPlayer(target, "playVideo");
-      if (ready && armStart.current != null && armStart.current > 0.25) {
-        ignoreUntil.current = Date.now() + 1200;
-        postToPlayer(target, "seekTo", [armStart.current, true]);
-        armStart.current = null;
-      }
-    }
-    brokenRef.current.clear();
-    apply(frame);
     function skipBroken(videoId: string) {
       if (!videoId || brokenRef.current.has(videoId)) return;
       brokenRef.current.add(videoId);
@@ -246,9 +242,21 @@ export default function Radio({
       }
       if (next >= 0 && items[next]?.videoId !== videoId) goToRef.current(next);
     }
+    function apply(frame: HTMLIFrameElement, ready = false) {
+      armPlayer(frame);
+      holdVolume(frame, soundOnRef.current);
+      postToPlayer(frame, "playVideo");
+      if (ready && armStart.current != null && armStart.current > 0.25) {
+        ignoreUntil.current = Date.now() + 1200;
+        postToPlayer(frame, "seekTo", [armStart.current, true]);
+        armStart.current = null;
+      }
+    }
     function onMessage(event: MessageEvent) {
+      const frame = frameRef.current;
+      if (!frame) return;
       if (event.origin !== "https://www.youtube-nocookie.com") return;
-      if (event.source !== frame?.contentWindow) return;
+      if (event.source !== frame.contentWindow) return;
       const data = widgetMessage(event.data);
       if (data?.event === "onReady") apply(frame, true);
       const info = data?.info;
@@ -257,11 +265,12 @@ export default function Radio({
         if (code === 2 || code === 5 || code === 100 || code === 101 || code === 150) skipBroken(nowRef.current);
         return;
       }
-      if (data?.event === "onStateChange" && soundOn) holdVolume(frame, true);
+      if (data?.event === "onStateChange" && soundOnRef.current) holdVolume(frame, true);
       if (data?.event === "onStateChange" && info === 0) {
         if (loopRef.current === "song") {
           ignoreUntil.current = Date.now() + 700;
           postToPlayer(frame, "seekTo", [0, true]);
+          holdVolume(frame, soundOnRef.current);
           postToPlayer(frame, "playVideo");
         } else if (loopRef.current === "playlist") {
           const items = queueRef.current;
@@ -278,6 +287,8 @@ export default function Radio({
       if (videoId && videoId !== nowRef.current) {
         if (loopRef.current === "song" && loopSongRef.current && videoId !== loopSongRef.current) {
           postToPlayer(frame, "loadVideoById", [loopSongRef.current, 0]);
+          holdVolume(frame, soundOnRef.current);
+          postToPlayer(frame, "playVideo");
           return;
         }
         setNowId(videoId);
@@ -287,16 +298,26 @@ export default function Radio({
       }
     }
     window.addEventListener("message", onMessage);
-    const videoTimer = window.setInterval(() => postToPlayer(frame, "getVideoData"), 1000);
+    const videoTimer = window.setInterval(() => {
+      const frame = frameRef.current;
+      armPlayer(frame);
+      postToPlayer(frame, "getVideoData");
+    }, 1000);
     return () => {
       window.removeEventListener("message", onMessage);
       window.clearInterval(videoTimer);
     };
-  }, [soundOn, queueKey]);
+  }, []);
+
+  useEffect(() => {
+    holdVolume(frameRef.current, soundOn);
+  }, [soundOn]);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
-      postToPlayer(frameRef.current, "getCurrentTime");
+      const frame = frameRef.current;
+      armPlayer(frame);
+      postToPlayer(frame, "getCurrentTime");
     }, 250);
     return () => window.clearInterval(timer);
   }, []);
@@ -317,6 +338,7 @@ export default function Radio({
     setStartAt(0);
     setNowId(next[0]?.videoId ?? "");
     setCurrent(0);
+    brokenRef.current.clear();
   }
 
   function seek(seconds: number) {
@@ -342,10 +364,39 @@ export default function Radio({
       ? `/playlists?crate=${encodeURIComponent(now.playlistId)}&track=${encodeURIComponent(now.trackId)}`
       : "";
 
+  const length = now && now.durationMs > 0 ? now.durationMs / 1000 : 0;
+  const miniClock = length > 0 ? `${tuneClock(current)} / ${tuneClock(length)}` : tuneClock(current);
+
   return (
-    <div className="radio-dock">
+    <div className={minimized ? "radio-dock is-mini" : "radio-dock"}>
       {now ? (
-        <div className="radio-source">
+        <>
+          <div className="wrap radio-mini-bar">
+            {minimized ? (
+              <>
+                <p className="radio-mini-title">{now.title}</p>
+                <p className="radio-mini-clock">{miniClock}</p>
+                <button
+                  type="button"
+                  className="radio-minimise"
+                  aria-expanded={false}
+                  onClick={() => setMinimized(false)}
+                >
+                  Open player
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className="radio-minimise"
+                aria-expanded
+                onClick={() => setMinimized(true)}
+              >
+                Minimise
+              </button>
+            )}
+          </div>
+          <div className={minimized ? "radio-source is-hidden" : "radio-source"}>
           <div className="wrap header-radio">
             <iframe
               ref={frameRef}
@@ -361,8 +412,13 @@ export default function Radio({
                 const frame = frameRef.current;
                 if (!frame) return;
                 armPlayer(frame);
-                holdVolume(frame, soundOn);
+                holdVolume(frame, soundOnRef.current);
                 postToPlayer(frame, "playVideo");
+                if (armStart.current != null && armStart.current > 0.25) {
+                  ignoreUntil.current = Date.now() + 1200;
+                  postToPlayer(frame, "seekTo", [armStart.current, true]);
+                  armStart.current = null;
+                }
               }}
             />
             <div className="header-radio-copy">
@@ -461,9 +517,17 @@ export default function Radio({
             </div>
           </div>
         </div>
+        </>
       ) : null}
     </div>
   );
+}
+
+function tuneClock(seconds: number): string {
+  const total = Math.max(0, Math.round(seconds));
+  const minutes = Math.floor(total / 60);
+  const secs = total % 60;
+  return `${minutes}:${secs.toString().padStart(2, "0")}`;
 }
 
 function ReplayIcon() {

@@ -315,12 +315,16 @@ export function Playlists({
                             type="button"
                             role="tab"
                             aria-selected={menu === item.id}
-                            className={menu === item.id ? "is-on" : ""}
+                            className={[menu === item.id ? "is-on" : "", item.id === "vibe" ? "is-feature" : ""]
+                              .filter(Boolean)
+                              .join(" ")}
                             onClick={() => chooseMenu(item.id)}
                           >
                             <span className="menu-label">{item.label}</span>
                             <span className="menu-meta">
-                              {crates} {crates === 1 ? "playlist" : "playlists"}
+                              {item.id === "vibe"
+                                ? `${crates} daily ${crates === 1 ? "list" : "lists"}`
+                                : `${crates} ${crates === 1 ? "playlist" : "playlists"}`}
                             </span>
                           </button>
                         );

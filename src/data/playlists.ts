@@ -52,8 +52,8 @@ export const spotifyProfileUrl = spotifyUserId
   : "";
 
 export const playlistMenus = [
-  { id: "chill", label: "Chill Vibe" },
   { id: "vibe", label: "Vibe" },
+  { id: "chill", label: "Chill Vibe" },
   { id: "harder", label: "Harder Faster" },
   { id: "hardest", label: "Hardest" },
   { id: "key", label: "Key Playlists" },
@@ -63,8 +63,12 @@ export const playlistMenus = [
 
 export type PlaylistMenu = (typeof playlistMenus)[number]["id"];
 
-/** Chill Vibe 01, pinned by id so a title change cannot drop it. */
+/** Chill Vibe crates, pinned by id so a title change cannot drop them. */
 export const CHILL_ID = "5cjWLTYFiYh5rmrf6oN9F8";
+export const CHILL_IDS = new Set([
+  CHILL_ID,
+  "58yv9tLAU38vn6ki3of2Vd",
+]);
 
 /** Former House crates, pinned by id so a title change cannot drop them. */
 export const VIBE_IDS = new Set([
@@ -75,7 +79,19 @@ export const VIBE_IDS = new Set([
   "3iEKG9PZNkLBJ1j3WCrCj8",
   "2MntKZYM2CqECYk6fk58BB",
   "0yWF51vuYx4SGinnl6mcRj",
+  "5P4cbyMDG2b38YClomprpV",
 ]);
+
+type Named = { id: string; name: string };
+
+/** Pinned ids, plus any new "Vibe NN" so the daily sync files it without a code change. */
+export function isVibe(playlist: Named): boolean {
+  return VIBE_IDS.has(playlist.id) || /^vibe \d+$/.test(playlistNameKey(playlist.name));
+}
+
+export function isChill(playlist: Named): boolean {
+  return CHILL_IDS.has(playlist.id) || /^chill vibe \d+$/.test(playlistNameKey(playlist.name));
+}
 
 export const HARDER_ID = "0cfpHzBak520bKWPZ0WC0g";
 
@@ -95,7 +111,7 @@ export function latestVibe(): SpotifyPlaylist | null {
   let best: SpotifyPlaylist | null = null;
   let bestNumber = -1;
   for (const playlist of playlists) {
-    if (!VIBE_IDS.has(playlist.id)) continue;
+    if (!isVibe(playlist)) continue;
     const match = playlist.name.match(/(\d+)/);
     const number = match ? Number(match[1]) : -1;
     if (number > bestNumber) {
@@ -122,7 +138,8 @@ export function playlistNameKey(name: string): string {
 }
 
 export function hasTrackTiles(id: string): boolean {
-  return VIBE_IDS.has(id) || id === CHILL_ID || id === HARDER_ID || id === DUO_ID;
+  const playlist = playlists.find((entry) => entry.id === id) ?? { id, name: "" };
+  return isVibe(playlist) || isChill(playlist) || id === HARDER_ID || id === DUO_ID;
 }
 
 export function spotifyTrackEmbed(id: string): string {
@@ -163,8 +180,8 @@ export function inPlaylistMenu(
   menu: PlaylistMenu,
 ): boolean {
   const key = playlistNameKey(playlist.name);
-  const chill = playlist.id === CHILL_ID;
-  const vibe = VIBE_IDS.has(playlist.id);
+  const chill = isChill(playlist);
+  const vibe = isVibe(playlist);
   const harder = playlist.id === HARDER_ID || key.includes("harder faster");
   const hardest = HARDEST_IDS.has(playlist.id);
   const featured = KEY_NAMES.has(key);

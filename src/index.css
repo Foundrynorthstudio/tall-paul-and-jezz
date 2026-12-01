@@ -194,9 +194,8 @@ h1, h2, h3 { font-weight: 400; }
   position: sticky;
   top: 0;
   z-index: 10;
-  background: transparent;
+  background: #fff;
   border-bottom: 3px solid var(--ink);
-  backdrop-filter: blur(8px);
 }
 
 .header-inner {
@@ -205,7 +204,7 @@ h1, h2, h3 { font-weight: 400; }
   justify-content: space-between;
   gap: 1rem;
   min-height: 4.5rem;
-  background: rgba(255, 255, 255, 0.94);
+  background: #fff;
 }
 
 .brand {
@@ -298,9 +297,50 @@ h1, h2, h3 { font-weight: 400; }
 }
 
 .radio-dock {
+  position: relative;
   border-top: 2px solid var(--ink);
   padding: 0.4rem 0 0.5rem;
-  background: rgba(255, 255, 255, 0.72);
+  background: #fff;
+}
+
+.radio-mini-bar { display: none; }
+
+.radio-minimise {
+  flex: none;
+  border: 2px solid var(--ink);
+  background: #fff;
+  color: inherit;
+  font-family: var(--cond);
+  font-weight: 800;
+  font-size: 0.95rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  padding: 0.3rem 0.55rem;
+  cursor: pointer;
+}
+
+.radio-mini-title,
+.radio-mini-clock {
+  margin: 0;
+  font-family: var(--cond);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.1;
+}
+
+.radio-mini-title {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.radio-mini-clock {
+  flex: none;
+  font-weight: 700;
 }
 
 .radio-dock:empty {
@@ -1197,6 +1237,14 @@ select {
   cursor: pointer;
 }
 
+.playlist-menu button.is-feature {
+  border-color: var(--red);
+}
+
+.playlist-menu button.is-feature:not(.is-on) .menu-meta {
+  color: var(--red);
+}
+
 .playlist-menu button.is-on {
   background: var(--red);
   border-color: var(--red);
@@ -2023,12 +2071,40 @@ select {
 
   :root { --header-offset: 22rem; }
 
-  .header-radio { grid-template-columns: minmax(0, 18rem) minmax(0, 1fr); }
+  body:has(.radio-dock.is-mini) { --header-offset: 9rem; }
+
+  .radio-mini-bar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.65rem;
+    margin-bottom: 0.45rem;
+  }
+
+  .radio-dock.is-mini .radio-mini-bar { margin-bottom: 0; }
+
+  .radio-dock.is-mini { padding-block: 0.45rem; }
+
+  .radio-dock,
+  .header-radio,
+  .header-radio-wave,
+  .header-radio-wave-main,
+  .waveform-seek {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .header-radio {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .header-radio > * { min-width: 0; }
 
   .header-radio iframe,
   .radio-dock .mini-player iframe,
   .radio-dock .mini-player.is-youtube iframe {
     width: 100%;
+    max-width: 100%;
   }
 
   .header-radio .radio-actions,
