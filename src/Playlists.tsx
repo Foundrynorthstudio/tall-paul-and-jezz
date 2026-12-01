@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router-dom";
 import { paulPlaylists, paulYoutubeUrl } from "./data/paul";
@@ -23,6 +23,20 @@ import WaveformSeek from "./WaveformSeek";
 import type { RadioTrack } from "./Radio";
 
 type Person = "jezz" | "paul" | "duo";
+
+const NARROW = "(max-width: 900px)";
+
+function useNarrow(): boolean {
+  const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW).matches);
+  useEffect(() => {
+    const query = window.matchMedia(NARROW);
+    const update = () => setNarrow(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  return narrow;
+}
 
 function trackIndex(tracks: CrateTrack[], trackId: string): number {
   if (!trackId) return 0;
@@ -926,13 +940,13 @@ function useCrateDeck(
     if (radio) onPlayRef.current(radio, startSeconds, queue);
   }
 
-  const pageSize = 10;
+  const pageSize = useNarrow() ? 4 : 10;
   const [page, setPage] = useState(0);
   const trackPage = Math.floor(safeIndex / pageSize);
 
   useEffect(() => {
     setPage(trackPage);
-  }, [trackPage]);
+  }, [trackPage, pageSize]);
 
   function show(index: number) {
     if (tracks[index]) setLoadedIndex(index);
@@ -1129,17 +1143,20 @@ function TrackStrip({
   onPlay: (track: CrateTrack, index: number) => void;
 }) {
   const visible = Math.min(pageSize, tracks.length - page * pageSize);
+  const paged = tracks.length > pageSize;
   return (
-    <div className="crate-strip">
-      <button
-        type="button"
-        className="crate-scroll"
-        aria-label="Show the previous covers"
-        disabled={page === 0}
-        onClick={() => onPage(Math.max(0, page - 1))}
-      >
-        Left
-      </button>
+    <div className="crate-strip" style={{ "--crate-slots": pageSize } as CSSProperties}>
+      {paged ? (
+        <button
+          type="button"
+          className="crate-scroll"
+          aria-label="Show the previous covers"
+          disabled={page === 0}
+          onClick={() => onPage(Math.max(0, page - 1))}
+        >
+          Left
+        </button>
+      ) : null}
       <div className="crate-run">
         {tracks.slice(page * pageSize, page * pageSize + pageSize).map((track, offset) => {
           const index = page * pageSize + offset;
@@ -1156,15 +1173,17 @@ function TrackStrip({
           );
         })}
       </div>
-      <button
-        type="button"
-        className="crate-scroll"
-        aria-label="Show the next covers"
-        disabled={(page + 1) * pageSize >= tracks.length}
-        onClick={() => onPage(Math.min(page + 1, Math.ceil(tracks.length / pageSize) - 1))}
-      >
-        Right
-      </button>
+      {paged ? (
+        <button
+          type="button"
+          className="crate-scroll"
+          aria-label="Show the next covers"
+          disabled={(page + 1) * pageSize >= tracks.length}
+          onClick={() => onPage(Math.min(page + 1, Math.ceil(tracks.length / pageSize) - 1))}
+        >
+          Right
+        </button>
+      ) : null}
     </div>
   );
 }

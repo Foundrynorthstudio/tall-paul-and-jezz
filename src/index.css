@@ -1394,11 +1394,11 @@ select {
 
 .crate-node {
   display: flex;
-  flex: 0 0 10%;
+  flex: 0 0 calc(100% / var(--crate-slots, 10));
   flex-direction: column;
   align-items: center;
   gap: 0.4rem;
-  width: 10%;
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
@@ -1444,6 +1444,7 @@ select {
   font-weight: 800;
   font-size: 0.95rem;
   letter-spacing: 0.08em;
+  white-space: nowrap;
 }
 
 .crate-node.is-on .crate-node-count { color: var(--red); }
@@ -1488,6 +1489,7 @@ select {
   font-weight: 800;
   font-size: 1.45rem;
   letter-spacing: 0.06em;
+  white-space: nowrap;
 }
 
 .crate-tracks {
@@ -2226,6 +2228,23 @@ select {
   .header-radio .radio-actions { width: 100%; }
 
   .radio-dock .mini-player { flex-wrap: wrap; }
+
+  .crate-strip {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    row-gap: 0.6rem;
+  }
+
+  .crate-run {
+    flex: 0 0 100%;
+    order: -1;
+  }
+
+  .crate-scroll {
+    padding: 0.3rem 0.6rem;
+    font-size: 0.85rem;
+    border-width: 2px;
+  }
 }
 
 @media (max-width: 700px) {
