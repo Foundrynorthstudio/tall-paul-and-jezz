@@ -14,9 +14,6 @@ const NAV = [
   { to: "/playlists", label: "Playlists", outside: false },
   { to: "/week", label: "Tracks of the week", outside: false },
   { to: "/about", label: "About", outside: false },
-  { to: "/sets/", label: "Set lists", outside: true },
-  { to: "/gigs", label: "Gigs", outside: false },
-  { to: "/merch", label: "Merch", outside: false },
 ] as const;
 
 export default function App() {
@@ -31,8 +28,6 @@ export default function App() {
   const seekTo = useRef<(seconds: number) => void>(() => {});
   const applySound = useRef<(on: boolean) => void>(() => {});
   const { pathname, hash } = useLocation();
-  const bagCount = bag.reduce((sum, line) => sum + line.qty, 0);
-
   useEffect(() => {
     setMenuOpen(false);
     if (hash) {
@@ -62,11 +57,10 @@ export default function App() {
             <nav id="site-nav" className={menuOpen ? "nav-links is-open" : "nav-links"}>
               {NAV.map((item) => {
                 const current = pathname === item.to;
-                const label = `${item.label}${item.to === "/merch" && bagCount > 0 ? ` (${bagCount})` : ""}`;
                 if (item.outside) {
                   return (
                     <a key={item.label} href={item.to} onClick={() => setMenuOpen(false)}>
-                      {label}
+                      {item.label}
                     </a>
                   );
                 }
@@ -78,7 +72,7 @@ export default function App() {
                     aria-current={current ? "page" : undefined}
                     onClick={() => setMenuOpen(false)}
                   >
-                    {label}
+                    {item.label}
                   </Link>
                 );
               })}

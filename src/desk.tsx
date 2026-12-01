@@ -7,9 +7,6 @@ const NAV = [
   { href: "/playlists", label: "Playlists" },
   { href: "/week", label: "Tracks of the week" },
   { href: "/about", label: "About" },
-  { href: "/sets/", label: "Set lists" },
-  { href: "/gigs", label: "Gigs" },
-  { href: "/merch", label: "Merch" },
 ];
 
 export default function Desk() {
