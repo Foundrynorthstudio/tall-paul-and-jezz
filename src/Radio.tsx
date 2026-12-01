@@ -19,6 +19,7 @@ export type RadioTrack = {
 
 type RadioMode = "latest" | "playlist" | "shuffle" | "track";
 type LoopMode = "off" | "song" | "playlist";
+type PlayPrompt = "none" | "tap" | "sound";
 
 function duoItems(): RadioTrack[] {
   const crate = DUO_NAME;
@@ -121,6 +122,11 @@ export default function Radio({
   const goToRef = useRef<(index: number) => void>(() => {});
   const brokenRef = useRef(new Set<string>());
   const soundOnRef = useRef(soundOn);
+  const [playing, setPlaying] = useState(false);
+  const [prompt, setPrompt] = useState<PlayPrompt>("none");
+  const playingRef = useRef(false);
+  const forcedMuteRef = useRef(false);
+  const watchTimer = useRef<number | null>(null);
   nowRef.current = nowId;
   loopRef.current = loop;
   soundOnRef.current = soundOn;
@@ -209,6 +215,52 @@ export default function Radio({
     postToPlayer(frame, "playVideo");
   }
 
+  function clearWatch() {
+    if (watchTimer.current != null) window.clearTimeout(watchTimer.current);
+    watchTimer.current = null;
+  }
+
+  /** Browsers (mostly mobile) can refuse playback started outside the YouTube frame. */
+  function watchPlayback(afterTap: boolean) {
+    clearWatch();
+    watchTimer.current = window.setTimeout(() => {
+      watchTimer.current = null;
+      if (playingRef.current) return;
+      if (!afterTap) {
+        setPrompt("tap");
+        return;
+      }
+      const frame = frameRef.current;
+      forcedMuteRef.current = true;
+      postToPlayer(frame, "mute");
+      postToPlayer(frame, "playVideo");
+      setPrompt("sound");
+    }, 1500);
+  }
+
+  function pressPlay() {
+    const frame = frameRef.current;
+    if (!frame) return;
+    armPlayer(frame);
+    if (prompt === "sound") {
+      forcedMuteRef.current = false;
+      postToPlayer(frame, "unMute");
+      postToPlayer(frame, "setVolume", [100]);
+      setPrompt("none");
+      return;
+    }
+    if (playing) {
+      clearWatch();
+      postToPlayer(frame, "pauseVideo");
+      return;
+    }
+    forcedMuteRef.current = false;
+    holdVolume(frame, soundOnRef.current);
+    postToPlayer(frame, "playVideo");
+    setPrompt("none");
+    watchPlayback(true);
+  }
+
   function cycleLoop() {
     const next: LoopMode = loop === "off" ? "song" : loop === "song" ? "playlist" : "off";
     if (next === "song") loopSongRef.current = nowRef.current;
@@ -228,7 +280,14 @@ export default function Radio({
     const start = pendingStart.current ?? 0;
     pendingStart.current = null;
     setCurrent(start);
+    clearWatch();
+    playingRef.current = false;
+    forcedMuteRef.current = false;
+    setPlaying(false);
+    setPrompt("none");
   }, [queueKey]);
+
+  useEffect(() => clearWatch, []);
 
   useEffect(() => {
     function skipBroken(videoId: string) {
@@ -265,7 +324,21 @@ export default function Radio({
         if (code === 2 || code === 5 || code === 100 || code === 101 || code === 150) skipBroken(nowRef.current);
         return;
       }
-      if (data?.event === "onStateChange" && soundOnRef.current) holdVolume(frame, true);
+      const state =
+        data?.event === "onStateChange" && typeof info === "number"
+          ? info
+          : info && typeof info === "object" && typeof info.playerState === "number"
+            ? info.playerState
+            : null;
+      if (state != null) {
+        const on = state === 1 || state === 3;
+        playingRef.current = on;
+        setPlaying(on);
+        if (on) setPrompt((value) => (value === "tap" ? "none" : value));
+      }
+      if (data?.event === "onStateChange" && soundOnRef.current && !forcedMuteRef.current) {
+        holdVolume(frame, true);
+      }
       if (data?.event === "onStateChange" && info === 0) {
         if (loopRef.current === "song") {
           ignoreUntil.current = Date.now() + 700;
@@ -310,6 +383,8 @@ export default function Radio({
   }, []);
 
   useEffect(() => {
+    forcedMuteRef.current = false;
+    setPrompt((value) => (value === "sound" ? "none" : value));
     holdVolume(frameRef.current, soundOn);
   }, [soundOn]);
 
@@ -419,6 +494,7 @@ export default function Radio({
                   postToPlayer(frame, "seekTo", [armStart.current, true]);
                   armStart.current = null;
                 }
+                watchPlayback(false);
               }}
             />
             <div className="header-radio-copy">
@@ -451,6 +527,14 @@ export default function Radio({
               </p>
             </div>
             <div className="header-radio-wave">
+              <button
+                type="button"
+                className="radio-minimise radio-minimise-inline"
+                aria-expanded
+                onClick={() => setMinimized(true)}
+              >
+                Minimise
+              </button>
               <div className="header-radio-wave-main">
                 <WaveformSeek
                   videoId={now.videoId}
@@ -478,6 +562,16 @@ export default function Radio({
               </div>
             </div>
             <div className="radio-controls radio-actions">
+              <button
+                type="button"
+                className={prompt !== "none" ? "radio-play is-prompt" : "radio-play"}
+                aria-pressed={playing}
+                aria-label={prompt === "sound" ? "Turn the sound on" : playing ? "Pause" : "Play"}
+                onClick={pressPlay}
+              >
+                {playing && prompt !== "sound" ? <PauseIcon /> : <PlayIcon />}
+                {prompt === "sound" ? "Tap for sound" : prompt === "tap" ? "Tap to play" : playing ? "Pause" : "Play"}
+              </button>
               <button type="button" onClick={() => step(-1)} disabled={place <= 0 && loop !== "playlist"}>
                 Previous
               </button>
@@ -528,6 +622,22 @@ function tuneClock(seconds: number): string {
   const minutes = Math.floor(total / 60);
   const secs = total % 60;
   return `${minutes}:${secs.toString().padStart(2, "0")}`;
+}
+
+function PlayIcon() {
+  return (
+    <svg className="radio-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M8 5v14l11-7z" fill="currentColor" />
+    </svg>
+  );
+}
+
+function PauseIcon() {
+  return (
+    <svg className="radio-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor" />
+    </svg>
+  );
 }
 
 function ReplayIcon() {

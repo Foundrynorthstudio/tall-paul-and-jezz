@@ -303,7 +303,30 @@ h1, h2, h3 { font-weight: 400; }
   background: #fff;
 }
 
-.radio-mini-bar { display: none; }
+.radio-mini-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  margin-bottom: 0.45rem;
+}
+
+.radio-dock.is-mini .radio-mini-bar { margin-bottom: 0; }
+
+.radio-dock.is-mini { padding-block: 0.45rem; }
+
+body:has(.radio-dock.is-mini) { --header-offset: 8rem; }
+
+.radio-minimise-inline { display: none; }
+
+@media (min-width: 901px) {
+  .radio-dock:not(.is-mini) .radio-mini-bar { display: none; }
+
+  .header-radio-wave .radio-minimise-inline {
+    display: block;
+    align-self: flex-end;
+  }
+}
 
 .radio-minimise {
   flex: none;
@@ -1533,6 +1556,35 @@ select {
   color: #fff;
 }
 
+.header-radio .radio-actions .radio-play {
+  grid-column: 1 / -1;
+  min-height: 3rem;
+  background: var(--ink);
+  color: #fff;
+  font-size: 1.2rem;
+}
+
+.header-radio .radio-actions .radio-play .radio-icon {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+
+.header-radio .radio-actions .radio-play.is-prompt {
+  border-color: var(--red);
+  background: var(--red);
+  animation: radio-play-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes radio-play-pulse {
+  0%,
+  100% { box-shadow: 0 0 0 0 rgba(0, 0, 0, 0); }
+  50% { box-shadow: 0 0 0 4px rgba(225, 6, 0, 0.3); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .header-radio .radio-actions .radio-play.is-prompt { animation: none; }
+}
+
 .header-radio-copy .playlist-player {
   margin: 0;
   font-family: var(--cond);
@@ -1602,6 +1654,66 @@ select {
   background: var(--red);
   border-color: var(--red);
   color: #fff;
+}
+
+.radio-picks {
+  scrollbar-width: none;
+}
+
+.radio-picks::-webkit-scrollbar { display: none; }
+
+/* Every column shares the video's top and bottom edge. */
+@media (min-width: 901px) {
+  .header-radio {
+    --radio-video: 18rem;
+    grid-template-columns: var(--radio-video) minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-rows: calc(var(--radio-video) * 9 / 16);
+    align-items: stretch;
+  }
+
+  .header-radio iframe {
+    width: var(--radio-video);
+    align-self: start;
+  }
+
+  .header-radio-copy .playlist-player,
+  .header-radio-kicker { margin: 0; }
+
+  .header-radio-wave {
+    justify-content: space-between;
+    gap: 0.45rem;
+  }
+
+  .header-radio-wave .radio-minimise-inline { line-height: 1; }
+
+  .header-radio-wave-main {
+    margin-top: auto;
+  }
+
+  .header-radio .radio-actions {
+    height: 100%;
+    grid-template-rows: 1.25fr 1fr 1fr 1fr;
+    align-self: stretch;
+  }
+
+  .header-radio .radio-actions button {
+    min-height: 0;
+    padding-block: 0;
+  }
+
+  .header-radio .radio-actions .radio-play { min-height: 0; }
+}
+
+@media (min-width: 901px) and (max-width: 1180px) {
+  .header-radio { --radio-video: 15rem; }
+
+  .header-radio-copy .playlist-player,
+  .header-radio-meta {
+    display: block;
+    min-height: 0;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
 }
 
 .paul-link {
@@ -2072,18 +2184,6 @@ select {
   :root { --header-offset: 22rem; }
 
   body:has(.radio-dock.is-mini) { --header-offset: 9rem; }
-
-  .radio-mini-bar {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 0.65rem;
-    margin-bottom: 0.45rem;
-  }
-
-  .radio-dock.is-mini .radio-mini-bar { margin-bottom: 0; }
-
-  .radio-dock.is-mini { padding-block: 0.45rem; }
 
   .radio-dock,
   .header-radio,
