@@ -2174,7 +2174,18 @@ select {
 
   .wordmark .and { color: var(--red); }
 
-  .hero-copy .wordmark { font-size: clamp(2.7rem, 12vw, 4.4rem); }
+  .hero-copy { width: auto; }
+
+  .hero-copy .wordmark-line {
+    white-space: nowrap;
+    line-height: 0.82;
+  }
+
+  .hero-copy .wordmark-line span { display: inline; }
+
+  .hero-copy .wordmark-line:first-child { font-size: 26.6cqw; }
+
+  .hero-copy .wordmark-line:last-child { font-size: 29cqw; }
 
   .hero-line {
     margin-top: 3.2rem;

@@ -25,10 +25,12 @@ export default function Home({
             />
             <div className="hero-copy">
               <h1 className="wordmark">
-                <span>Tall</span>
-                <span>Paul</span>
-                <span className="and">And</span>
-                <span>Jezz</span>
+                <span className="wordmark-line">
+                  <span>Tall</span> <span>Paul</span>
+                </span>
+                <span className="wordmark-line">
+                  <span className="and">And</span> <span>Jezz</span>
+                </span>
               </h1>
             </div>
           </div>
