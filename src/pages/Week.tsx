@@ -90,10 +90,15 @@ export function WeekBoard({
 
   return (
     <>
-      <p className="kicker">This week</p>
-      <Title className="section-title" id={heading === "h1" ? "week-title" : undefined}>
-        Tracks of the week
-      </Title>
+      <div className="section-head-row">
+        <div>
+          <p className="kicker">This week</p>
+          <Title className="section-title" id={heading === "h1" ? "week-title" : undefined}>
+            Tracks of the week
+          </Title>
+        </div>
+        <p className="mono-meta">50 TRACKS APIECE · BEST RISE TO THE JOINT SET</p>
+      </div>
       {hero ? (
         <WeekHero pick={hero} active={isOn(hero, nowVideoId)} onPlay={() => play(hero)} />
       ) : null}
@@ -127,9 +132,12 @@ function WeekHero({
   onPlay: () => void;
 }) {
   return (
-    <article className={active ? "week-hero is-on" : "week-hero"}>
+    <article className={active ? "week-hero is-dark-deck is-on" : "week-hero is-dark-deck"}>
       <button type="button" className="week-hero-art" aria-label={`Play ${pick.track.title}`} onClick={onPlay}>
         <Cover artwork={pick.track.artwork} />
+        <span className="cover-play-badge" aria-hidden="true">
+          {active ? "Playing" : "Play ▶"}
+        </span>
       </button>
       <div className="week-hero-copy">
         <PickBody pick={pick} active={active} onPlay={onPlay} />
@@ -151,6 +159,9 @@ function WeekSpot({
     <article className={active ? "week-spot is-on" : "week-spot"}>
       <button type="button" className="week-spot-art" aria-label={`Play ${pick.track.title}`} onClick={onPlay}>
         <Cover artwork={pick.track.artwork} />
+        <span className="cover-play-badge" aria-hidden="true">
+          {active ? "Playing" : "Play ▶"}
+        </span>
       </button>
       <div className="week-spot-body">
         <PickBody pick={pick} active={active} onPlay={onPlay} />
@@ -173,13 +184,11 @@ function PickBody({
   const duration = formatDuration(track.durationMs);
   return (
     <>
-      <p className="kicker">Track of the week</p>
+      <p className="kicker">{pick.slot === "duo" ? "Joint pick · Track of the week" : "Track of the week"}</p>
       <h2 className="week-who">
         {pick.slot === "duo" ? (
           <>
-            Tall Paul
-            <br />
-            <span className="and">and</span> Jezz
+            Tall Paul <span className="and">and</span> Jezz
           </>
         ) : (
           pick.label
@@ -191,36 +200,35 @@ function PickBody({
         {duration ? <span className="track-duration">{duration}</span> : null}
       </button>
       <div className="track-services">
-        <a href={track.spotifyUrl} target="_blank" rel="noreferrer">
-          Spotify
-        </a>
-        <span aria-disabled="true">Apple</span>
         {videoId ? (
           <button type="button" className={active ? "is-on" : ""} aria-pressed={active} onClick={onPlay}>
-            YouTube
+            {active ? "Playing on YouTube" : "Play on YouTube"}
           </button>
         ) : (
           <span aria-disabled="true">YouTube</span>
         )}
+        <a href={track.spotifyUrl} target="_blank" rel="noreferrer">
+          Spotify
+        </a>
         <a href={beatportSearchUrl(track)} target="_blank" rel="noreferrer">
           Beatport
         </a>
       </div>
       <PlaylistButton slot={pick.slot} />
-      <div className="week-field">
-        <h3>Notes</h3>
-        {pick.note ? <p>{pick.note}</p> : null}
-      </div>
-      <div className="week-field">
-        <h3>Listen-through with Tall Paul</h3>
-        {pick.podcastUrl ? (
+      {pick.note ? (
+        <div className="week-field">
+          <h3>Notes</h3>
+          <p>{pick.note}</p>
+        </div>
+      ) : null}
+      {pick.podcastUrl ? (
+        <div className="week-field">
+          <h3>Listen-through with Tall Paul</h3>
           <a href={pick.podcastUrl} target="_blank" rel="noreferrer">
-            Listen
+            Listen →
           </a>
-        ) : (
-          <p className="week-soon">Coming soon</p>
-        )}
-      </div>
+        </div>
+      ) : null}
     </>
   );
 }
@@ -231,7 +239,8 @@ function PlaylistButton({ slot }: { slot: WeekFeature["slot"] }) {
   if (!playlist) return <p className="week-playlist is-tbc">Playlist TBC</p>;
   return (
     <Link className="week-playlist" to={`/playlists?week=${playlist.id}`}>
-      {slot === "duo" ? DUO_NAME : playlist.name}
+      <span>Open crate: {slot === "duo" ? DUO_NAME : playlist.name}</span>
+      <span aria-hidden="true">→</span>
     </Link>
   );
 }

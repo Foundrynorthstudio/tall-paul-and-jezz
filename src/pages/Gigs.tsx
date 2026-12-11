@@ -39,13 +39,20 @@ export default function GigsPage() {
   return (
     <section className="block">
       <div className="wrap">
-        <p className="kicker">2027 tour</p>
-        <h1 className="section-title">Gigs</h1>
+        <div className="section-head-row">
+          <div>
+            <p className="kicker">2027 World Tour · {gigs.length} Cities</p>
+            <h1 className="section-title">Gigs</h1>
+          </div>
+          <p className="mono-meta">DEMO HOLD · STORED IN THIS BROWSER</p>
+        </div>
         <p className="lede">
-          A demo cart. Nothing is charged and no mail is sent. The hold stays in this browser.
+          Ten cities across Europe, Asia, and Africa. Select any date to hold demo tickets in your browser —
+          nothing is charged and no mail is sent.
         </p>
+
         <div className="bill-grid">
-          <div className="gig-list">
+          <div className="gig-list" role="list" aria-label="2027 tour dates">
             {gigs.map((gig) => (
               <GigRow
                 key={gig.id}
@@ -58,71 +65,96 @@ export default function GigsPage() {
               />
             ))}
           </div>
-          <form
-            className="ticket"
-            onSubmit={(event) => {
-              event.preventDefault();
-              addTicket(selected);
-            }}
-          >
-            <p className="kicker">Ticket</p>
-            <h2 className="ticket-city">{selected.city}</h2>
-            <p className="ticket-when">
-              {selected.weekday} {selected.day} {monthName(selected.month)} 2027
-              <br />
-              {selected.place}
-            </p>
-            <div className="field">
-              <span id="ticket-qty">Tickets</span>
-              <div className="qty-ctl" role="group" aria-labelledby="ticket-qty">
-                <button type="button" onClick={() => setQty((current) => Math.max(1, current - 1))} aria-label="Fewer tickets">
-                  −
-                </button>
-                <span>{qty}</span>
-                <button type="button" onClick={() => setQty((current) => Math.min(6, current + 1))} aria-label="More tickets">
-                  +
-                </button>
-              </div>
-            </div>
-            <button className="btn" type="submit">
-              Add to cart
-            </button>
-          </form>
-        </div>
-        <div className="bag" aria-live="polite">
-          <h3>Cart</h3>
-          {cart.length === 0 ? (
-            <p>Nothing in the cart.</p>
-          ) : (
-            cart.map((line) => {
-              const gig = gigs.find((item) => item.id === line.gigId);
-              if (!gig) return null;
-              return (
-                <div className="bag-line" key={line.gigId}>
-                  <div>
-                    <strong>{gig.city}</strong>
-                    <span className="fine">
-                      {gig.weekday} {gig.day} {monthName(gig.month)} · {line.qty}{" "}
-                      {line.qty === 1 ? "ticket" : "tickets"}
-                    </span>
-                  </div>
-                  <div className="qty-ctl">
-                    <button type="button" onClick={() => changeQty(gig.id, -1)} aria-label={`Fewer tickets for ${gig.city}`}>
-                      −
-                    </button>
-                    <span>{line.qty}</span>
-                    <button type="button" onClick={() => changeQty(gig.id, 1)} aria-label={`More tickets for ${gig.city}`}>
-                      +
-                    </button>
-                  </div>
-                  <button className="text-btn" type="button" onClick={() => changeQty(gig.id, -line.qty)}>
-                    Remove
+
+          <aside className="gig-aside">
+            <form
+              className="ticket is-dark-deck"
+              onSubmit={(event) => {
+                event.preventDefault();
+                addTicket(selected);
+              }}
+            >
+              <p className="kicker">Ticket Hold · 2027</p>
+              <h2 className="ticket-city">{selected.city}</h2>
+              <p className="ticket-when">
+                {selected.weekday} {selected.day} {monthName(selected.month)} 2027
+                <br />
+                {selected.place}
+              </p>
+              <div className="field">
+                <span id="ticket-qty">Quantity</span>
+                <div className="qty-ctl" role="group" aria-labelledby="ticket-qty">
+                  <button
+                    type="button"
+                    onClick={() => setQty((current) => Math.max(1, current - 1))}
+                    aria-label="Fewer tickets"
+                  >
+                    −
+                  </button>
+                  <span>{qty}</span>
+                  <button
+                    type="button"
+                    onClick={() => setQty((current) => Math.min(6, current + 1))}
+                    aria-label="More tickets"
+                  >
+                    +
                   </button>
                 </div>
-              );
-            })
-          )}
-          <p className="fine">Held in this browser. Nothing is charged and no mail is sent.</p>
+              </div>
+              <button className="btn-pill is-red is-full" type="submit">
+                Add to hold cart
+              </button>
+            </form>
+
+            <div className="bag" aria-live="polite">
+              <div className="bag-head">
+                <h3>Hold Cart</h3>
+                <span className="mono-meta">
+                  {cart.reduce((sum, l) => sum + l.qty, 0)} held
+                </span>
+              </div>
+              {cart.length === 0 ? (
+                <p className="fine">Nothing in the cart yet.</p>
+              ) : (
+                cart.map((line) => {
+                  const gig = gigs.find((item) => item.id === line.gigId);
+                  if (!gig) return null;
+                  return (
+                    <div className="bag-line" key={line.gigId}>
+                      <div>
+                        <strong>{gig.city}</strong>
+                        <span className="fine">
+                          {gig.weekday} {gig.day} {monthName(gig.month)} · {line.qty}{" "}
+                          {line.qty === 1 ? "ticket" : "tickets"}
+                        </span>
+                      </div>
+                      <div className="qty-ctl">
+                        <button
+                          type="button"
+                          onClick={() => changeQty(gig.id, -1)}
+                          aria-label={`Fewer tickets for ${gig.city}`}
+                        >
+                          −
+                        </button>
+                        <span>{line.qty}</span>
+                        <button
+                          type="button"
+                          onClick={() => changeQty(gig.id, 1)}
+                          aria-label={`More tickets for ${gig.city}`}
+                        >
+                          +
+                        </button>
+                      </div>
+                      <button className="text-btn" type="button" onClick={() => changeQty(gig.id, -line.qty)}>
+                        Remove
+                      </button>
+                    </div>
+                  );
+                })
+              )}
+              <p className="fine">Held in this browser. Nothing is charged and no mail is sent.</p>
+            </div>
+          </aside>
         </div>
       </div>
     </section>

@@ -89,17 +89,21 @@ function libraryItems(): RadioTrack[] {
 
 export default function Radio({
   soundOn,
+  onToggleSound,
   playTrack,
   seekTo,
   applySound,
   onNow,
+  onNowTrack,
   onTime,
 }: {
   soundOn: boolean;
+  onToggleSound?: () => void;
   playTrack: MutableRefObject<(track: RadioTrack, startSeconds?: number, queue?: RadioTrack[]) => void>;
   seekTo: MutableRefObject<(seconds: number) => void>;
   applySound: MutableRefObject<(on: boolean) => void>;
   onNow: (videoId: string) => void;
+  onNowTrack?: (track: RadioTrack | null) => void;
   onTime: (seconds: number) => void;
 }) {
   const latestQueue = useMemo(() => weekFirst(duoItems()), []);
@@ -110,8 +114,10 @@ export default function Radio({
   const [current, setCurrent] = useState(0);
   const [loop, setLoop] = useState<LoopMode>("off");
   const [minimized, setMinimized] = useState(false);
+  const [queueOpen, setQueueOpen] = useState(false);
+  const [videoOpen, setVideoOpen] = useState(false);
   const frameRef = useRef<HTMLIFrameElement>(null);
-  const picksRef = useRef<HTMLDivElement>(null);
+  const queueListRef = useRef<HTMLDivElement>(null);
   const nowRef = useRef(nowId);
   const ignoreUntil = useRef(0);
   const pendingStart = useRef<number | null>(null);
@@ -127,6 +133,7 @@ export default function Radio({
   const playingRef = useRef(false);
   const forcedMuteRef = useRef(false);
   const watchTimer = useRef<number | null>(null);
+
   nowRef.current = nowId;
   loopRef.current = loop;
   soundOnRef.current = soundOn;
@@ -273,6 +280,10 @@ export default function Radio({
   }, [nowId, onNow]);
 
   useEffect(() => {
+    onNowTrack?.(now);
+  }, [now, onNowTrack]);
+
+  useEffect(() => {
     onTime(current);
   }, [current, onTime]);
 
@@ -288,6 +299,45 @@ export default function Radio({
   }, [queueKey]);
 
   useEffect(() => clearWatch, []);
+
+  // Global keyboard shortcuts when not editing inputs
+  const pressPlayRef = useRef(pressPlay);
+  const stepRef = useRef(step);
+  const toggleSoundRef = useRef(onToggleSound);
+  pressPlayRef.current = pressPlay;
+  stepRef.current = step;
+  toggleSoundRef.current = onToggleSound;
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      const target = event.target as HTMLElement | null;
+      if (target) {
+        const tag = target.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable) return;
+        if (event.code === "Space" && (tag === "BUTTON" || tag === "A" || target.getAttribute("role") === "slider")) {
+          return;
+        }
+      }
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.code === "Space") {
+        event.preventDefault();
+        pressPlayRef.current();
+      } else if (event.shiftKey && event.key === "ArrowRight") {
+        event.preventDefault();
+        stepRef.current(1);
+      } else if (event.shiftKey && event.key === "ArrowLeft") {
+        event.preventDefault();
+        stepRef.current(-1);
+      } else if (event.key === "m" || event.key === "M") {
+        toggleSoundRef.current?.();
+      } else if (event.key === "Escape") {
+        setQueueOpen(false);
+        setVideoOpen(false);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   useEffect(() => {
     function skipBroken(videoId: string) {
@@ -398,12 +448,10 @@ export default function Radio({
   }, []);
 
   useEffect(() => {
-    const currentPick = picksRef.current?.querySelector<HTMLElement>(".is-on");
-    const box = picksRef.current;
-    if (!currentPick || !box) return;
-    const left = currentPick.offsetLeft - box.clientWidth / 2 + currentPick.offsetWidth / 2;
-    box.scrollTo({ left: Math.max(0, left) });
-  }, [place, queueKey]);
+    if (!queueOpen) return;
+    const activeRow = queueListRef.current?.querySelector<HTMLElement>(".is-on");
+    activeRow?.scrollIntoView({ block: "nearest" });
+  }, [queueOpen, place]);
 
   function load(next: RadioTrack[], nextMode: RadioMode) {
     pendingStart.current = null;
@@ -442,178 +490,269 @@ export default function Radio({
   const length = now && now.durationMs > 0 ? now.durationMs / 1000 : 0;
   const miniClock = length > 0 ? `${tuneClock(current)} / ${tuneClock(length)}` : tuneClock(current);
 
+  if (!now) return null;
+
   return (
-    <div className={minimized ? "radio-dock is-mini" : "radio-dock"}>
-      {now ? (
-        <>
-          <div className="wrap radio-mini-bar">
-            {minimized ? (
-              <>
-                <p className="radio-mini-title">{now.title}</p>
-                <p className="radio-mini-clock">{miniClock}</p>
-                <button
-                  type="button"
-                  className="radio-minimise"
-                  aria-expanded={false}
-                  onClick={() => setMinimized(false)}
-                >
-                  Open player
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                className="radio-minimise"
-                aria-expanded
-                onClick={() => setMinimized(true)}
-              >
-                Minimise
-              </button>
-            )}
+    <aside
+      className={`radio-dock${minimized ? " is-mini" : ""}${playing ? " is-playing" : ""}`}
+      aria-label="Radio player"
+    >
+      {/* Minimized floating pill vs Expanded floating studio console */}
+      {minimized ? (
+        <div className="dock-mini-pill">
+          <button
+            type="button"
+            className={prompt !== "none" ? "dock-play-btn is-sm is-prompt" : "dock-play-btn is-sm"}
+            aria-pressed={playing}
+            aria-label={prompt === "sound" ? "Turn the sound on" : playing ? "Pause" : "Play"}
+            onClick={pressPlay}
+          >
+            {playing && prompt !== "sound" ? <PauseIcon /> : <PlayIcon />}
+          </button>
+          <div className="dock-mini-meta">
+            <span className="dock-mini-title">{now.title}</span>
+            <span className="dock-mini-clock">{miniClock}</span>
           </div>
-          <div className={minimized ? "radio-source is-hidden" : "radio-source"}>
-          <div className="wrap header-radio">
-            <iframe
-              ref={frameRef}
-              title={`${now.title} on YouTube`}
-              src={youtubePlaylistEmbed(
-                embedQueue.map((item) => item.videoId),
-                window.location.origin,
-              )}
-              allow="autoplay; encrypted-media; picture-in-picture"
-              referrerPolicy="strict-origin-when-cross-origin"
-              sandbox="allow-scripts allow-same-origin allow-presentation"
-              onLoad={() => {
-                const frame = frameRef.current;
-                if (!frame) return;
-                armPlayer(frame);
-                holdVolume(frame, soundOnRef.current);
-                postToPlayer(frame, "playVideo");
-                if (armStart.current != null && armStart.current > 0.25) {
-                  ignoreUntil.current = Date.now() + 1200;
-                  postToPlayer(frame, "seekTo", [armStart.current, true]);
-                  armStart.current = null;
-                }
-                watchPlayback(false);
-              }}
-            />
-            <div className="header-radio-copy">
-              <p className="playlist-player">
-                Playlist:{" "}
-                {playlistLabel === DUO_NAME ? (
-                  <>
-                    Tall Paul <span className="and">and</span> Jezz
-                  </>
-                ) : (
-                  playlistLabel
-                )}
+          <button
+            type="button"
+            className="dock-chip"
+            aria-expanded={false}
+            onClick={() => setMinimized(false)}
+          >
+            Expand
+          </button>
+        </div>
+      ) : (
+        <div className="dock-console">
+          <div className="dock-track">
+            {now.artwork ? (
+              <img className="dock-art" src={now.artwork} alt="" />
+            ) : (
+              <span className="dock-art is-empty" aria-hidden="true" />
+            )}
+            <div className="dock-track-copy">
+              <p className="dock-kicker">
+                <span className={playing ? "dock-led is-live" : "dock-led"} aria-hidden="true" />
+                {kicker} · {playlistLabel}
               </p>
-              <p className="kicker header-radio-kicker">{kicker}</p>
-              <p className="header-radio-title">
+              <p className="dock-title">
                 {trackHref ? <Link to={trackHref}>{now.title}</Link> : now.title}
               </p>
-              <p className="header-radio-meta">
-                {trackHref ? (
-                  <Link to={trackHref}>
-                    {now.artists}
-                    {now.crate ? ` · ${now.crate}` : ""}
-                  </Link>
-                ) : (
-                  <>
-                    {now.artists}
-                    {now.crate ? ` · ${now.crate}` : ""}
-                  </>
-                )}
-              </p>
+              <p className="dock-artist">{now.artists}</p>
             </div>
-            <div className="header-radio-wave">
+          </div>
+
+          <div className="dock-center">
+            <div className="dock-transport">
               <button
                 type="button"
-                className="radio-minimise radio-minimise-inline"
-                aria-expanded
-                onClick={() => setMinimized(true)}
+                className="dock-icon-btn"
+                aria-label="Previous track"
+                onClick={() => step(-1)}
+                disabled={place <= 0 && loop !== "playlist"}
               >
-                Minimise
+                <PrevIcon />
               </button>
-              <div className="header-radio-wave-main">
-                <WaveformSeek
-                  videoId={now.videoId}
-                  currentTime={current}
-                  duration={now.durationMs > 0 ? now.durationMs / 1000 : 0}
-                  onSeek={seek}
-                />
-                <p className="radio-count">
-                  {position} / {queue.length}
-                </p>
-              </div>
-              <div className="radio-picks" ref={picksRef} role="group" aria-label="Tracks in this playlist">
-                {queue.map((item, index) => (
-                  <button
-                    key={`${item.trackId ?? item.videoId}-${index}`}
-                    type="button"
-                    className={index === place ? "is-on" : ""}
-                    aria-current={index === place ? "true" : undefined}
-                    aria-label={`Play ${index + 1}, ${item.title}`}
-                    onClick={() => goTo(index)}
-                  >
-                    {index + 1}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="radio-controls radio-actions">
               <button
                 type="button"
-                className={prompt !== "none" ? "radio-play is-prompt" : "radio-play"}
+                className={prompt !== "none" ? "dock-play-btn is-prompt" : "dock-play-btn"}
                 aria-pressed={playing}
                 aria-label={prompt === "sound" ? "Turn the sound on" : playing ? "Pause" : "Play"}
                 onClick={pressPlay}
               >
                 {playing && prompt !== "sound" ? <PauseIcon /> : <PlayIcon />}
-                {prompt === "sound" ? "Tap for sound" : prompt === "tap" ? "Tap to play" : playing ? "Pause" : "Play"}
-              </button>
-              <button type="button" onClick={() => step(-1)} disabled={place <= 0 && loop !== "playlist"}>
-                Previous
+                {prompt === "sound" ? (
+                  <span className="dock-prompt-label">Tap for sound</span>
+                ) : prompt === "tap" ? (
+                  <span className="dock-prompt-label">Tap to play</span>
+                ) : null}
               </button>
               <button
                 type="button"
+                className="dock-icon-btn"
+                aria-label="Next track"
                 onClick={() => step(1)}
                 disabled={place < 0 || (place >= queue.length - 1 && loop !== "playlist")}
               >
-                Next
+                <NextIcon />
               </button>
-              <button type="button" onClick={replay}>
+              <button type="button" className="dock-icon-btn" aria-label="Replay track" onClick={replay}>
                 <ReplayIcon />
-                Replay
               </button>
               <button
                 type="button"
-                className={loop !== "off" ? "is-on" : ""}
+                className={loop !== "off" ? "dock-icon-btn is-on" : "dock-icon-btn"}
                 aria-pressed={loop !== "off"}
                 aria-label={
                   loop === "song" ? "Looping this song" : loop === "playlist" ? "Looping this playlist" : "Loop off"
                 }
+                title={loop === "song" ? "Loop song" : loop === "playlist" ? "Loop playlist" : "Loop off"}
                 onClick={cycleLoop}
               >
                 <LoopIcon />
-                {loop === "song" ? "Loop song" : loop === "playlist" ? "Loop playlist" : "Loop"}
+                {loop !== "off" ? <span className="dock-loop-tag">{loop === "song" ? "1" : "ALL"}</span> : null}
               </button>
+            </div>
+            <div className="dock-wave-wrap">
+              <WaveformSeek
+                videoId={now.videoId}
+                currentTime={current}
+                duration={length}
+                onSeek={seek}
+                variant="dark"
+                compact
+              />
+            </div>
+          </div>
+
+          <div className="dock-utils">
+            <button
+              type="button"
+              className={mode === "shuffle" ? "dock-chip is-on" : "dock-chip"}
+              aria-pressed={mode === "shuffle"}
+              onClick={() =>
+                load(mode === "shuffle" ? latestQueue : libraryItems(), mode === "shuffle" ? "latest" : "shuffle")
+              }
+            >
+              Shuffle
+            </button>
+            <button
+              type="button"
+              className={queueOpen ? "dock-chip is-on" : "dock-chip"}
+              aria-expanded={queueOpen}
+              onClick={() => {
+                setQueueOpen((open) => !open);
+                setVideoOpen(false);
+              }}
+            >
+              Queue {String(position).padStart(2, "0")}/{String(queue.length).padStart(2, "0")}
+            </button>
+            <button
+              type="button"
+              className={videoOpen ? "dock-chip is-on" : "dock-chip"}
+              aria-expanded={videoOpen}
+              onClick={() => {
+                setVideoOpen((open) => !open);
+                setQueueOpen(false);
+              }}
+            >
+              Video
+            </button>
+            <button
+              type="button"
+              className="dock-chip is-quiet"
+              aria-expanded
+              aria-label="Minimise player"
+              onClick={() => {
+                setQueueOpen(false);
+                setVideoOpen(false);
+                setMinimized(true);
+              }}
+            >
+              —
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Always-mounted YouTube iframe — revealed cleanly below the dock when Video peek is toggled */}
+      <div className={videoOpen && !minimized ? "dock-video-popover is-open" : "dock-video-popover"}>
+        <div className="dock-popover-head">
+          <span className="dock-mono-label">YOUTUBE DECK · LIVE</span>
+          <button
+            type="button"
+            className="dock-chip"
+            onClick={() => setVideoOpen(false)}
+            aria-label="Hide video"
+          >
+            Hide
+          </button>
+        </div>
+        <div className="dock-video-frame">
+          <iframe
+            ref={frameRef}
+            title={`${now.title} on YouTube`}
+            src={youtubePlaylistEmbed(
+              embedQueue.map((item) => item.videoId),
+              window.location.origin,
+            )}
+            allow="autoplay; encrypted-media; picture-in-picture"
+            referrerPolicy="strict-origin-when-cross-origin"
+            sandbox="allow-scripts allow-same-origin allow-presentation"
+            onLoad={() => {
+              const frame = frameRef.current;
+              if (!frame) return;
+              armPlayer(frame);
+              holdVolume(frame, soundOnRef.current);
+              postToPlayer(frame, "playVideo");
+              if (armStart.current != null && armStart.current > 0.25) {
+                ignoreUntil.current = Date.now() + 1200;
+                postToPlayer(frame, "seekTo", [armStart.current, true]);
+                armStart.current = null;
+              }
+              watchPlayback(false);
+            }}
+          />
+        </div>
+      </div>
+
+      {/* Expandable Up-Next Queue Drawer */}
+      {queueOpen && !minimized ? (
+        <div className="dock-queue-drawer" role="region" aria-label="Up next queue">
+          <div className="dock-popover-head">
+            <div>
+              <span className="dock-mono-label is-red">UP NEXT · {playlistLabel}</span>
+              <span className="dock-mono-muted">
+                {" "}
+                · {position} / {queue.length}
+              </span>
+            </div>
+            <div className="dock-queue-head-actions">
               <button
                 type="button"
-                className={mode === "shuffle" ? "is-on radio-shuffle" : "radio-shuffle"}
+                className={mode === "shuffle" ? "dock-chip is-on" : "dock-chip"}
                 aria-pressed={mode === "shuffle"}
                 onClick={() =>
                   load(mode === "shuffle" ? latestQueue : libraryItems(), mode === "shuffle" ? "latest" : "shuffle")
                 }
               >
-                Shuffle library
+                {mode === "shuffle" ? "Back to crate" : "Shuffle all"}
+              </button>
+              <button type="button" className="dock-chip" onClick={() => setQueueOpen(false)}>
+                Close
               </button>
             </div>
           </div>
+          <div className="dock-queue-list" ref={queueListRef}>
+            {queue.map((item, index) => {
+              const active = index === place;
+              const secs = item.durationMs > 0 ? item.durationMs / 1000 : 0;
+              return (
+                <button
+                  key={`${item.trackId ?? item.videoId}-${index}`}
+                  type="button"
+                  className={active ? "dock-queue-row is-on" : "dock-queue-row"}
+                  aria-current={active ? "true" : undefined}
+                  onClick={() => goTo(index)}
+                >
+                  <span className="dock-queue-idx">{String(index + 1).padStart(2, "0")}</span>
+                  {item.artwork ? (
+                    <img className="dock-queue-art" src={item.artwork} alt="" />
+                  ) : (
+                    <span className="dock-queue-art is-empty" aria-hidden="true" />
+                  )}
+                  <span className="dock-queue-meta">
+                    <span className="dock-queue-title">{item.title}</span>
+                    <span className="dock-queue-artist">{item.artists}</span>
+                  </span>
+                  {secs > 0 ? <span className="dock-queue-dur">{tuneClock(secs)}</span> : null}
+                </button>
+              );
+            })}
+          </div>
         </div>
-        </>
       ) : null}
-    </div>
+    </aside>
   );
 }
 
@@ -636,6 +775,22 @@ function PauseIcon() {
   return (
     <svg className="radio-icon" viewBox="0 0 24 24" aria-hidden="true">
       <path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor" />
+    </svg>
+  );
+}
+
+function PrevIcon() {
+  return (
+    <svg className="radio-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M6 6h2v12H6zm3.5 6 8.5 6V6z" fill="currentColor" />
+    </svg>
+  );
+}
+
+function NextIcon() {
+  return (
+    <svg className="radio-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" fill="currentColor" />
     </svg>
   );
 }
@@ -665,7 +820,14 @@ function LoopIcon() {
         strokeWidth="2.2"
         strokeLinecap="round"
       />
-      <path d="M14 4l3 3-3 3M10 20l-3-3 3-3" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      <path
+        d="M14 4l3 3-3 3M10 20l-3-3 3-3"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }

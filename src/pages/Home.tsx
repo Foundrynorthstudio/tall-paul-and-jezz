@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { gigs } from "../data/gigs";
 import { paulYoutubeUrl } from "../data/paul";
 import { playlists, youtubeVideoId } from "../data/playlists";
 import { weekTrackIds } from "../data/week";
@@ -8,22 +9,36 @@ import { WeekBoard } from "./Week";
 
 export default function Home({
   nowVideoId,
+  nowTrack,
   onPlayTrack,
 }: {
   nowVideoId: string;
+  nowTrack?: RadioTrack | null;
   onPlayTrack: (track: RadioTrack, startSeconds?: number, queue?: RadioTrack[]) => void;
 }) {
   return (
     <>
       <section className="hero">
-        <div className="hero-lockup wrap">
-          <div className="hero-stage">
-            <img
-              className="hero-art"
-              src="/brand/hero.jpg"
-              alt="Tall Paul and Jezz, two silhouettes in headphones."
-            />
-            <div className="hero-copy">
+        <div className="wrap hero-inner">
+          <div className="hero-eyebrow-row">
+            <p className="mono-meta">GLASGOW · HOUSE &amp; TECHNO · EST. ON THE DANCEFLOOR</p>
+            {nowTrack ? (
+              <Link
+                className="on-air-pill"
+                to={
+                  nowTrack.playlistId && nowTrack.trackId
+                    ? `/playlists?crate=${encodeURIComponent(nowTrack.playlistId)}&track=${encodeURIComponent(nowTrack.trackId)}`
+                    : "/playlists"
+                }
+              >
+                <span className="on-air-dot" aria-hidden="true" />
+                <span>ON AIR: {nowTrack.title}</span>
+              </Link>
+            ) : null}
+          </div>
+
+          <div className="hero-split">
+            <div className="hero-copy-col">
               <h1 className="wordmark">
                 <span className="wordmark-line">
                   <span>Tall</span> <span>Paul</span>
@@ -32,26 +47,75 @@ export default function Home({
                   <span className="and">And</span> <span>Jezz</span>
                 </span>
               </h1>
+              <p className="hero-line">
+                <span>Helping you</span> <span>cut mad</span>{" "}
+                <span className="hit">
+                  shape
+                  <span className="mark">
+                    s<span className="copy">©</span>
+                  </span>
+                  .
+                </span>
+              </p>
+              <p className="hero-sub">
+                Fifty tracks apiece from Tall Paul (YouTube Music) and Jezz (Spotify). The best rise to
+                the joint set — stream live from the dark deck above.
+              </p>
+              <div className="hero-actions">
+                <Link className="btn-pill is-primary" to="/playlists">
+                  Explore crates →
+                </Link>
+                <Link className="btn-pill is-outline" to="/gigs">
+                  2027 World Tour
+                </Link>
+              </div>
+            </div>
+
+            <div className="hero-art-frame">
+              <img
+                className="hero-art"
+                src="/brand/hero.jpg"
+                alt="Tall Paul and Jezz, two silhouettes in headphones."
+              />
+              <span className="hero-art-caption">TALL PAUL &amp; JEZZ · GLASGOW</span>
             </div>
           </div>
-          <p className="hero-line">
-            <span>Helping you</span>
-            <span>cut mad</span>
-            <span className="hit">
-              shape
-              <span className="mark">
-                s<span className="copy">©</span>
-              </span>
-              .
-            </span>
-          </p>
-          <Link className="hero-cta" to="/playlists">
-            Playlists
-          </Link>
         </div>
-        <section className="week wrap" aria-label="Tracks of the week">
+      </section>
+
+      <section className="band-alt week-band" aria-label="Tracks of the week">
+        <div className="wrap">
           <WeekBoard nowVideoId={nowVideoId} onPlayTrack={onPlayTrack} />
-        </section>
+        </div>
+      </section>
+
+      <section className="block tour-teaser" aria-labelledby="tour-teaser-title">
+        <div className="wrap">
+          <div className="section-head-row">
+            <div>
+              <p className="kicker">2027 World Tour · {gigs.length} Cities</p>
+              <h2 className="section-title" id="tour-teaser-title">
+                On the road
+              </h2>
+            </div>
+            <Link className="text-arrow-link" to="/gigs">
+              Full schedule &amp; holds →
+            </Link>
+          </div>
+          <ol className="teaser-tour-list">
+            {gigs.slice(0, 5).map((gig) => (
+              <li key={gig.id}>
+                <Link className="teaser-tour-row" to="/gigs">
+                  <span className="mono-meta">
+                    {gig.weekday.slice(0, 3).toUpperCase()} {gig.day} {gig.month} 2027
+                  </span>
+                  <span className="teaser-tour-city">{gig.city}</span>
+                  <span className="teaser-tour-place">{gig.place}</span>
+                </Link>
+              </li>
+            ))}
+          </ol>
+        </div>
       </section>
     </>
   );
@@ -72,23 +136,32 @@ export function About({
   return (
     <section className="block" id="about" aria-labelledby="about-title">
       <div className="wrap">
-        <p className="kicker">About us</p>
-        <h2 className="section-title" id="about-title">
-          About
-        </h2>
+        <div className="section-head-row">
+          <div>
+            <p className="kicker">Glasgow · Origin Story</p>
+            <h1 className="section-title" id="about-title">
+              About
+            </h1>
+          </div>
+          <p className="mono-meta">DOOM DOOM DOOM DOOM</p>
+        </div>
+
         <article className="about-group">
-          <img src="/brand/hero.jpg" alt="Tall Paul and Jezz, two silhouettes in headphones." />
+          <div className="about-group-media">
+            <img src="/brand/hero.jpg" alt="Tall Paul and Jezz, two silhouettes in headphones." />
+          </div>
           <div className="about-copy">
-            <p className="kicker">Group</p>
-            <h3 className="profile-name">
+            <p className="kicker">The Duo</p>
+            <h2 className="profile-name">
               Tall Paul <span className="and">and</span> Jezz
-            </h3>
-            <p>
+            </h2>
+            <p className="about-statement">
               House and techno. Tall Paul and Jezz curate the crates. Fifty tracks apiece, and the best
               rise to the top of the joint set.
             </p>
           </div>
         </article>
+
         <div className="about-pair">
           <div className="about-col">
             <article className="profile">
@@ -96,11 +169,11 @@ export function About({
                 <img src="/brand/about-paul.jpg" alt="Tall Paul, silhouette with headphones around his neck." />
               </div>
               <div className="profile-body">
-                <p className="kicker">Tall Paul</p>
-                <h3 className="profile-name">Tall Paul</h3>
+                <p className="kicker">Curator 01 · YouTube Music</p>
+                <h2 className="profile-name">Tall Paul</h2>
                 <p>Tall Paul builds his crates on YouTube Music.</p>
-                <a className="profile-link" href={paulYoutubeUrl}>
-                  Tall Paul on YouTube
+                <a className="profile-link" href={paulYoutubeUrl} target="_blank" rel="noreferrer">
+                  Tall Paul on YouTube →
                 </a>
               </div>
             </article>
@@ -111,8 +184,8 @@ export function About({
                 <img src="/brand/about-jezz.jpg" alt="Jezz, silhouette with headphones on and glasses." />
               </div>
               <div className="profile-body">
-                <p className="kicker">Jezz</p>
-                <h3 className="profile-name">Jezz</h3>
+                <p className="kicker">Curator 02 · Spotify</p>
+                <h2 className="profile-name">Jezz</h2>
                 <p>Jezz builds his crates on Spotify.</p>
                 <p>
                   For me it&apos;s all about cutting mad shapes on the dance floor whilst being on the right side of
@@ -123,38 +196,44 @@ export function About({
                   Paul....doom doom doom doom
                 </p>
                 {profileUrl ? (
-                  <a className="profile-link" href={profileUrl}>
-                    Jezz on Spotify
+                  <a className="profile-link" href={profileUrl} target="_blank" rel="noreferrer">
+                    Jezz on Spotify →
                   </a>
                 ) : null}
               </div>
             </article>
-            {ten.length > 0 ? (
-              <div className="jezz-top">
-                <h3 className="profile-name">Top 10</h3>
-                <p className="top-runtime">
-                  {listed.length} {listed.length === 1 ? "track" : "tracks"}
-                  {runtimeMs ? ` · ${formatTuneTime(runtimeMs)}` : ""}
-                </p>
-                <ol className="top-grid">
-                  {ten.map((track, index) =>
-                    track ? (
-                      <TopCell
-                        key={track.id}
-                        track={track}
-                        rank={index + 1}
-                        active={nowVideoId !== "" && youtubeVideoId(track.youtubeMusicUrl) === nowVideoId}
-                        onPlay={onPlayTrack}
-                      />
-                    ) : (
-                      <ComingSoon key={`soon-${index + 1}`} rank={index + 1} />
-                    ),
-                  )}
-                </ol>
-              </div>
-            ) : null}
           </div>
         </div>
+
+        {ten.length > 0 ? (
+          <div className="jezz-top">
+            <div className="section-head-row">
+              <div>
+                <p className="kicker">Jezz&apos;s Selections</p>
+                <h2 className="section-title is-sub">Top 10</h2>
+              </div>
+              <p className="mono-meta">
+                {listed.length} {listed.length === 1 ? "track" : "tracks"}
+                {runtimeMs ? ` · ${formatTuneTime(runtimeMs)}` : ""}
+              </p>
+            </div>
+            <ol className="top-list">
+              {ten.map((track, index) =>
+                track ? (
+                  <TopCell
+                    key={track.id}
+                    track={track}
+                    rank={index + 1}
+                    active={nowVideoId !== "" && youtubeVideoId(track.youtubeMusicUrl) === nowVideoId}
+                    onPlay={onPlayTrack}
+                  />
+                ) : (
+                  <ComingSoon key={`soon-${index + 1}`} rank={index + 1} />
+                ),
+              )}
+            </ol>
+          </div>
+        ) : null}
       </div>
     </section>
   );
@@ -244,10 +323,12 @@ function jezzTopTen(): (CrateTrack | null)[] {
 function ComingSoon({ rank }: { rank: number }) {
   return (
     <li>
-      <div className="top-cell is-soon">
+      <div className="top-row is-soon">
+        <span className="top-rank">{String(rank).padStart(2, "0")}</span>
         <span className="top-cover" aria-hidden="true" />
-        <span className="top-rank">{rank}</span>
-        <span className="track-title">Coming soon</span>
+        <span className="top-info">
+          <span className="track-title">Coming soon</span>
+        </span>
       </div>
     </li>
   );
@@ -265,22 +346,29 @@ function TopCell({
   onPlay: (track: RadioTrack, startSeconds?: number, queue?: RadioTrack[]) => void;
 }) {
   const videoId = youtubeVideoId(track.youtubeMusicUrl);
+  const duration = track.durationMs > 0 ? formatTuneTime(track.durationMs) : "";
   const copy = (
     <>
+      <span className="top-rank">{String(rank).padStart(2, "0")}</span>
       {track.artwork ? (
-        <img src={track.artwork} alt="" />
+        <img className="top-cover" src={track.artwork} alt="" />
       ) : (
         <span className="top-cover" aria-hidden="true" />
       )}
-      <span className="top-rank">{rank}</span>
-      <span className="track-title">{track.title}</span>
-      {track.artists ? <span className="track-artists">{track.artists}</span> : null}
+      <span className="top-info">
+        <span className="track-title">{track.title}</span>
+        {track.artists ? <span className="track-artists">{track.artists}</span> : null}
+      </span>
+      <span className="top-right">
+        {duration ? <span className="mono-meta">{duration}</span> : null}
+        <span className="top-play-pill">{active ? "Playing" : videoId ? "Play" : "Spotify"}</span>
+      </span>
     </>
   );
   if (!videoId) {
     return (
       <li>
-        <a className="top-cell" href={track.spotifyUrl} target="_blank" rel="noreferrer">
+        <a className="top-row" href={track.spotifyUrl} target="_blank" rel="noreferrer">
           {copy}
         </a>
       </li>
@@ -290,7 +378,7 @@ function TopCell({
     <li>
       <button
         type="button"
-        className={active ? "top-cell is-on" : "top-cell"}
+        className={active ? "top-row is-on" : "top-row"}
         aria-pressed={active}
         onClick={() => {
           const playlistId = playlistIdForTrack(track.id);
@@ -338,4 +426,3 @@ function formatTuneTime(ms: number): string {
   if (hours > 0) return `${hours}h ${minutes.toString().padStart(2, "0")}m`;
   return `${minutes}:${seconds.toString().padStart(2, "0")}`;
 }
-

@@ -11,9 +11,11 @@ import Radio, { type RadioTrack } from "./Radio";
 import { useStored, type BagLine } from "./storage";
 
 const NAV = [
-  { to: "/playlists", label: "Playlists", outside: false },
-  { to: "/week", label: "Tracks of the week", outside: false },
-  { to: "/about", label: "About", outside: false },
+  { to: "/playlists", label: "Playlists" },
+  { to: "/week", label: "Tracks of the week" },
+  { to: "/gigs", label: "Gigs" },
+  { to: "/merch", label: "Merch" },
+  { to: "/about", label: "About" },
 ] as const;
 
 export default function App() {
@@ -21,6 +23,7 @@ export default function App() {
   const [bag, setBag] = useStored<BagLine[]>("tpj-bag", []);
   const [soundOn, setSoundOn] = useState(true);
   const [nowVideoId, setNowVideoId] = useState("");
+  const [nowTrack, setNowTrack] = useState<RadioTrack | null>(null);
   const [nowSeconds, setNowSeconds] = useState(0);
   const playTrack = useRef<(track: RadioTrack, startSeconds?: number, queue?: RadioTrack[]) => void>(
     () => {},
@@ -28,6 +31,8 @@ export default function App() {
   const seekTo = useRef<(seconds: number) => void>(() => {});
   const applySound = useRef<(on: boolean) => void>(() => {});
   const { pathname, hash } = useLocation();
+  const bagCount = bag.reduce((sum, line) => sum + line.qty, 0);
+
   useEffect(() => {
     setMenuOpen(false);
     if (hash) {
@@ -38,8 +43,16 @@ export default function App() {
     window.scrollTo(0, 0);
   }, [pathname, hash]);
 
+  function toggleSound() {
+    setSoundOn((current) => {
+      const next = !current;
+      applySound.current(next);
+      return next;
+    });
+  }
+
   return (
-    <>
+    <div className="app-shell">
       <Link className="skip" to="/playlists">
         Skip to playlists
       </Link>
@@ -48,35 +61,40 @@ export default function App() {
           <Link className="brand" to="/" onClick={() => setMenuOpen(false)}>
             <img src="/brand/logo-header.jpg" alt="" />
             <span className="brand-name">
-              Tall Paul
-              <br />
-              <span className="and">and</span> Jezz
+              Tall Paul <span className="and">and</span> Jezz
             </span>
           </Link>
+          <nav id="site-nav" className={menuOpen ? "nav-links is-open" : "nav-links"} aria-label="Primary">
+            {NAV.map((item) => {
+              const current = pathname === item.to;
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  className={current ? "is-on" : undefined}
+                  aria-current={current ? "page" : undefined}
+                  onClick={() => setMenuOpen(false)}
+                >
+                  {item.label}
+                  {item.to === "/merch" && bagCount > 0 ? (
+                    <span className="nav-badge" aria-label={`${bagCount} items in bag`}>
+                      {bagCount}
+                    </span>
+                  ) : null}
+                </Link>
+              );
+            })}
+          </nav>
           <div className="header-tools">
-            <nav id="site-nav" className={menuOpen ? "nav-links is-open" : "nav-links"}>
-              {NAV.map((item) => {
-                const current = pathname === item.to;
-                if (item.outside) {
-                  return (
-                    <a key={item.label} href={item.to} onClick={() => setMenuOpen(false)}>
-                      {item.label}
-                    </a>
-                  );
-                }
-                return (
-                  <Link
-                    key={item.label}
-                    to={item.to}
-                    className={current ? "is-on" : undefined}
-                    aria-current={current ? "page" : undefined}
-                    onClick={() => setMenuOpen(false)}
-                  >
-                    {item.label}
-                  </Link>
-                );
-              })}
-            </nav>
+            <button
+              type="button"
+              className={soundOn ? "sound-btn is-on" : "sound-btn"}
+              aria-pressed={soundOn}
+              onClick={toggleSound}
+            >
+              <span className="sound-dot" aria-hidden="true" />
+              {soundOn ? "Sound on" : "Sound off"}
+            </button>
             <button
               className="menu-btn"
               type="button"
@@ -86,37 +104,18 @@ export default function App() {
             >
               {menuOpen ? "Close" : "Menu"}
             </button>
-            <button
-              type="button"
-              className={soundOn ? "sound-btn is-on" : "sound-btn"}
-              aria-pressed={soundOn}
-              onClick={() => {
-                const next = !soundOn;
-                setSoundOn(next);
-                applySound.current(next);
-              }}
-            >
-              {soundOn ? "Sound on" : "Sound off"}
-            </button>
           </div>
         </div>
-        <Radio
-          soundOn={soundOn}
-          playTrack={playTrack}
-          seekTo={seekTo}
-          applySound={applySound}
-          onNow={setNowVideoId}
-          onTime={setNowSeconds}
-        />
       </header>
 
-      <main>
+      <main className="site-main">
         <Routes>
           <Route
             path="/"
             element={
               <Home
                 nowVideoId={nowVideoId}
+                nowTrack={nowTrack}
                 onPlayTrack={(track, startSeconds, queue) => playTrack.current(track, startSeconds, queue)}
               />
             }
@@ -163,18 +162,39 @@ export default function App() {
 
       <footer className="site-footer">
         <div className="wrap footer-inner">
-          <div>
-            <p className="footer-name">Tall Paul and Jezz</p>
+          <div className="footer-brand">
+            <p className="footer-name">
+              Tall Paul <span className="and">and</span> Jezz
+            </p>
             <p className="footer-meta">
-              House &amp; techno
+              Glasgow · House &amp; techno
               <span className="flag" aria-hidden="true" />
             </p>
           </div>
-          <p className="footer-meta">
+          <nav className="footer-nav" aria-label="Footer">
+            <Link to="/playlists">Playlists</Link>
+            <Link to="/week">Tracks of the week</Link>
+            <Link to="/gigs">2027 Gigs</Link>
+            <Link to="/tickets">Tickets</Link>
+            <Link to="/merch">Merch</Link>
+            <Link to="/about">About</Link>
+          </nav>
+          <p className="footer-meta footer-domain">
             <Link to="/">tallpaulandjezz.com</Link>
           </p>
         </div>
       </footer>
-    </>
+
+      <Radio
+        soundOn={soundOn}
+        onToggleSound={toggleSound}
+        playTrack={playTrack}
+        seekTo={seekTo}
+        applySound={applySound}
+        onNow={setNowVideoId}
+        onNowTrack={setNowTrack}
+        onTime={setNowSeconds}
+      />
+    </div>
   );
 }

@@ -667,10 +667,15 @@ function WeekPlaylistCard({
   );
 
   return (
-    <article className={`${layout === "hero" ? "week-hero" : "week-spot"}${open || playing ? " is-on" : ""}`}>
+    <article
+      className={`${layout === "hero" ? "week-hero" : "week-spot"}${open || layout === "hero" ? " is-dark-deck" : ""}${open || playing ? " is-on" : ""}`}
+    >
       {videoId ? (
         <button type="button" className={artClass} aria-label={`Play ${track.title}`} onClick={() => play()}>
           {cover}
+          <span className="cover-play-badge" aria-hidden="true">
+            {playing ? "Playing" : "Play ▶"}
+          </span>
         </button>
       ) : (
         <div className={artClass}>{cover}</div>
@@ -713,6 +718,7 @@ function WeekPlaylistCard({
               }}
               notes={track.timedNotes}
               followPlayhead={deck.active}
+              variant="dark"
             />
             <div className="crate-skip">
               <button type="button" onClick={deck.onPrevious} disabled={deck.position <= 1}>
@@ -1088,8 +1094,8 @@ function CrateHero({
   const videoId = youtubeVideoId(track.youtubeMusicUrl);
   const seconds = track.durationMs > 0 ? track.durationMs / 1000 : 0;
   return (
-    <article className={active ? "week-hero is-on" : "week-hero"}>
-      <TrackArt className="week-hero-art" track={track} onPlay={videoId ? () => onPlay() : undefined} />
+    <article className={active ? "week-hero is-dark-deck is-on" : "week-hero is-dark-deck"}>
+      <TrackArt className="week-hero-art" track={track} active={active} onPlay={videoId ? () => onPlay() : undefined} />
       <div className="week-hero-copy">
         <p className="kicker">{playlist.name}</p>
         <TrackMeta track={track} onPlay={videoId ? () => onPlay() : undefined} />
@@ -1103,6 +1109,7 @@ function CrateHero({
           }}
           notes={track.timedNotes}
           followPlayhead={active}
+          variant="dark"
         />
         <div className="crate-skip">
           <button type="button" onClick={onPrevious} disabled={position <= 1}>
@@ -1229,10 +1236,12 @@ function CrateNode({
 function TrackArt({
   className,
   track,
+  active = false,
   onPlay,
 }: {
   className: string;
   track: CrateTrack;
+  active?: boolean;
   onPlay?: () => void;
 }) {
   const cover = track.artwork ? (
@@ -1244,6 +1253,9 @@ function TrackArt({
   return (
     <button type="button" className={className} aria-label={`Play ${track.title}`} onClick={onPlay}>
       {cover}
+      <span className="cover-play-badge" aria-hidden="true">
+        {active ? "Playing" : "Play ▶"}
+      </span>
     </button>
   );
 }

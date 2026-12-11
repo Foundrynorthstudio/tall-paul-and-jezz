@@ -9,15 +9,10 @@ export function GigRow({ gig, selected, onSelect }: { gig: Gig; selected: boolea
       onClick={onSelect}
     >
       <span className="gig-date">
-        {gig.month} {gig.day}
+        {gig.weekday.slice(0, 3).toUpperCase()} {gig.day} {gig.month}
       </span>
-      <span className="gig-mark" aria-hidden="true" />
-      <span>
-        <span className="gig-city">{gig.city}</span>
-        <span className="gig-place">
-          {gig.weekday}, {gig.place}
-        </span>
-      </span>
+      <span className="gig-city">{gig.city}</span>
+      <span className="gig-place">{gig.place}</span>
     </button>
   );
 }

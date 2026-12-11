@@ -12,7 +12,7 @@ function peaks(videoId: string): number[] {
   const raw: number[] = [];
   for (let index = 0; index < BARS; index += 1) {
     hash = Math.imul(hash ^ (hash >>> 13), 1274126177);
-    raw.push(0.22 + ((hash >>> 0) % 1000) / 1000 * 0.78);
+    raw.push(0.22 + (((hash >>> 0) % 1000) / 1000) * 0.78);
   }
   return raw.map((value, index) => {
     const prev = raw[index - 1] ?? value;
@@ -28,16 +28,14 @@ function clock(seconds: number): string {
   return `${minutes}:${secs.toString().padStart(2, "0")}`;
 }
 
-function noteAt(seconds: number, notes: WaveNote[]): string {
-  let text = "";
-  let at = -1;
+function noteAt(seconds: number, notes: WaveNote[]): WaveNote | null {
+  let matched: WaveNote | null = null;
   for (const note of notes) {
-    if (note.at <= seconds + 0.05 && note.at >= at) {
-      text = note.text;
-      at = note.at;
+    if (note.at <= seconds + 0.05 && (!matched || note.at >= matched.at)) {
+      matched = note;
     }
   }
-  return text;
+  return matched;
 }
 
 export default function WaveformSeek({
@@ -47,6 +45,8 @@ export default function WaveformSeek({
   onSeek,
   notes,
   followPlayhead = false,
+  variant = "light",
+  compact = false,
 }: {
   videoId: string;
   currentTime: number;
@@ -54,6 +54,8 @@ export default function WaveformSeek({
   onSeek: (seconds: number) => void;
   notes?: WaveNote[];
   followPlayhead?: boolean;
+  variant?: "light" | "dark";
+  compact?: boolean;
 }) {
   const bars = useMemo(() => peaks(videoId || "radio"), [videoId]);
   const barsRef = useRef<HTMLDivElement>(null);
@@ -70,7 +72,7 @@ export default function WaveformSeek({
   const previewRatio = dragRatio ?? hoverRatio;
   const shownSeconds = (previewRatio ?? liveRatio) * duration;
   const noteSeconds = previewRatio ?? (followPlayhead ? liveRatio : null);
-  const noteText = notes && noteSeconds != null ? noteAt(noteSeconds * duration, notes) : "";
+  const activeNote = notes && noteSeconds != null ? noteAt(noteSeconds * duration, notes) : null;
 
   useEffect(() => {
     const node = barsRef.current;
@@ -138,80 +140,113 @@ export default function WaveformSeek({
     }
   }
 
+  const playedFill = variant === "dark" ? "#ffffff" : "var(--ink)";
+  const unplayedFill = variant === "dark" ? "#3f3f46" : "#c8c8c4";
+  const hoverStroke = variant === "dark" ? "#a1a1aa" : "#71717a";
+  const noteStroke = variant === "dark" ? "#f5f5f5" : "var(--ink)";
+
   return (
-    <div className="waveform-seek">
-      <div
-        ref={barsRef}
-        className="waveform-bars"
-        role="slider"
-        tabIndex={0}
-        aria-label="Track position"
-        aria-valuemin={0}
-        aria-valuemax={canSeek ? Math.round(duration) : 0}
-        aria-valuenow={canSeek ? Math.round(shownSeconds) : 0}
-        aria-valuetext={canSeek ? clock(shownSeconds) : "Position unavailable"}
-        aria-disabled={canSeek ? undefined : true}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={finish}
-        onPointerCancel={finish}
-        onPointerLeave={onPointerLeave}
-        onKeyDown={onKeyDown}
-      >
-        <svg viewBox={`0 0 ${BARS} 100`} preserveAspectRatio="none" aria-hidden="true">
-          {bars.map((height, index) => {
-            const barHeight = height * 86;
-            const played = (index + 0.5) / BARS <= ratio;
-            return (
-              <rect
-                key={index}
-                x={index + 0.18}
-                y={(100 - barHeight) / 2}
-                width={0.64}
-                height={barHeight}
-                fill={played ? "var(--ink)" : "#b5b5b5"}
-              />
-            );
-          })}
-          {notes?.map((note) => {
-            const x = duration > 0 ? Math.min(BARS, Math.max(0, (note.at / duration) * BARS)) : 0;
-            return (
-              <line
-                key={`${note.at}-${note.text}`}
-                x1={x}
-                y1={72}
-                x2={x}
-                y2={96}
-                stroke="var(--ink)"
-                strokeWidth={0.85}
-              />
-            );
-          })}
-          {previewRatio != null && dragRatio == null ? (
-            <line
-              x1={previewRatio * BARS}
-              y1={4}
-              x2={previewRatio * BARS}
-              y2={96}
-              stroke="#8d8d8d"
-              strokeWidth={0.55}
-            />
+    <div className={`waveform-seek is-${variant}${compact ? " is-compact" : ""}`}>
+      <div className="waveform-row">
+        <div
+          ref={barsRef}
+          className="waveform-bars"
+          role="slider"
+          tabIndex={0}
+          aria-label="Track position"
+          aria-valuemin={0}
+          aria-valuemax={canSeek ? Math.round(duration) : 0}
+          aria-valuenow={canSeek ? Math.round(shownSeconds) : 0}
+          aria-valuetext={canSeek ? clock(shownSeconds) : "Position unavailable"}
+          aria-disabled={canSeek ? undefined : true}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={finish}
+          onPointerCancel={finish}
+          onPointerLeave={onPointerLeave}
+          onKeyDown={onKeyDown}
+        >
+          {canSeek && previewRatio != null ? (
+            <span
+              className="waveform-tooltip"
+              style={{ left: `${Math.min(94, Math.max(6, previewRatio * 100))}%` }}
+              aria-hidden="true"
+            >
+              {clock(previewRatio * duration)}
+            </span>
           ) : null}
-          <line
-            x1={ratio * BARS}
-            y1={4}
-            x2={ratio * BARS}
-            y2={96}
-            stroke="var(--red)"
-            strokeWidth={0.7}
-          />
-        </svg>
+          <svg viewBox={`0 0 ${BARS} 100`} preserveAspectRatio="none" aria-hidden="true">
+            {bars.map((height, index) => {
+              const barHeight = height * 84;
+              const played = (index + 0.5) / BARS <= ratio;
+              return (
+                <rect
+                  key={index}
+                  x={index + 0.18}
+                  y={(100 - barHeight) / 2}
+                  width={0.62}
+                  height={barHeight}
+                  rx={0.25}
+                  fill={played ? playedFill : unplayedFill}
+                />
+              );
+            })}
+            {notes?.map((note) => {
+              const x = duration > 0 ? Math.min(BARS, Math.max(0, (note.at / duration) * BARS)) : 0;
+              return (
+                <g key={`${note.at}-${note.text}`}>
+                  <line x1={x} y1={70} x2={x} y2={98} stroke={noteStroke} strokeWidth={0.9} />
+                  <circle cx={x} cy={70} r={1.3} fill="var(--red)" />
+                </g>
+              );
+            })}
+            {previewRatio != null && dragRatio == null ? (
+              <line
+                x1={previewRatio * BARS}
+                y1={4}
+                x2={previewRatio * BARS}
+                y2={96}
+                stroke={hoverStroke}
+                strokeWidth={0.55}
+              />
+            ) : null}
+            <line
+              x1={ratio * BARS}
+              y1={2}
+              x2={ratio * BARS}
+              y2={98}
+              stroke="var(--red)"
+              strokeWidth={0.9}
+            />
+          </svg>
+        </div>
+        <p className="waveform-clock">
+          <span>{canSeek ? clock(shownSeconds) : "0:00"}</span>
+          {canSeek ? <span className="waveform-clock-sep"> / {clock(duration)}</span> : null}
+        </p>
       </div>
-      <p className="waveform-clock">
-        {canSeek ? clock(shownSeconds) : "0:00"}
-        {canSeek ? ` / ${clock(duration)}` : ""}
-      </p>
-      {noteText ? <p className="waveform-note">{noteText}</p> : null}
+      {notes && notes.length > 0 && canSeek ? (
+        <div className="waveform-note-pins" role="group" aria-label="Timed DJ notes">
+          {notes.map((note) => {
+            const isCurrent = activeNote?.at === note.at && activeNote?.text === note.text;
+            return (
+              <button
+                key={`${note.at}-${note.text}`}
+                type="button"
+                className={isCurrent ? "waveform-pin is-on" : "waveform-pin"}
+                onClick={() => onSeek(note.at)}
+              >
+                <span className="waveform-pin-time">@{clock(note.at)}</span>
+                <span className="waveform-pin-text">{note.text}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : activeNote ? (
+        <p className="waveform-note">
+          <span className="waveform-pin-time">@{clock(activeNote.at)}</span> {activeNote.text}
+        </p>
+      ) : null}
     </div>
   );
 }

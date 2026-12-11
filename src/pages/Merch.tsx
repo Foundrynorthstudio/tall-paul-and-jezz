@@ -46,16 +46,25 @@ export default function MerchPage({
   return (
     <section className="block">
       <div className="wrap">
-        <p className="kicker">Prints and clothes</p>
-        <h1 className="section-title">Merch</h1>
+        <div className="section-head-row">
+          <div>
+            <p className="kicker">Prints &amp; Clothes · Lookbook</p>
+            <h1 className="section-title">Merch</h1>
+          </div>
+          <p className="mono-meta">
+            GBP · {bag.reduce((sum, l) => sum + l.qty, 0)} IN BAG{total > 0 ? ` · ${formatPrice(total)}` : ""}
+          </p>
+        </div>
         <p className="lede">
-          Prices in pounds. The till is not taking payment yet. The bag stays in this browser.
+          Tour posters, silhouette tees, and heavyweight studio fleece. Prices in pounds — the till is not
+          taking payment yet and your bag stays in this browser.
         </p>
         {merchError ? (
           <p className="form-error" role="alert">
             {merchError}
           </p>
         ) : null}
+
         <div className="merch-grid">
           {merch.map((item) => (
             <Product
@@ -70,6 +79,7 @@ export default function MerchPage({
             />
           ))}
         </div>
+
         <Bag bag={bag} total={total} onQty={changeQty} />
       </div>
     </section>
@@ -89,21 +99,23 @@ function Product({
 }) {
   return (
     <article className="product">
-      {item.image ? (
-        <img src={item.image} alt="" />
-      ) : (
-        <div className="tee-print">
-          <img src="/brand/logo-mark.jpg" alt="" />
-        </div>
-      )}
+      <div className="product-media">
+        {item.image ? (
+          <img src={item.image} alt="" />
+        ) : (
+          <div className="tee-print">
+            <img src="/brand/logo-mark.jpg" alt="" />
+          </div>
+        )}
+      </div>
       <div className="product-body">
-        <div>
+        <div className="product-head">
           <h3>{item.name}</h3>
-          <p>{item.detail}</p>
+          <span className="price">{formatPrice(item.price)}</span>
         </div>
-        <div className="price">{formatPrice(item.price)}</div>
+        <p className="product-detail">{item.detail}</p>
         {item.sizes ? (
-          <div>
+          <div className="product-sizes">
             <span className="size-label" id={`${item.id}-size`}>
               Size
             </span>
@@ -121,8 +133,10 @@ function Product({
               ))}
             </div>
           </div>
-        ) : null}
-        <button className="btn" type="button" onClick={onAdd}>
+        ) : (
+          <p className="mono-meta">ONE SIZE · PRINT</p>
+        )}
+        <button className="btn-pill is-primary is-full" type="button" onClick={onAdd}>
           Add to bag
         </button>
       </div>
@@ -140,10 +154,13 @@ function Bag({
   onQty: (index: number, delta: number) => void;
 }) {
   return (
-    <div className="bag" aria-live="polite">
-      <h3>Bag{bag.length > 0 ? ` · ${formatPrice(total)}` : ""}</h3>
+    <div className="bag merch-bag" aria-live="polite">
+      <div className="bag-head">
+        <h3>Bag</h3>
+        <span className="mono-meta">{bag.length > 0 ? formatPrice(total) : "£0"}</span>
+      </div>
       {bag.length === 0 ? (
-        <p>Nothing in the bag.</p>
+        <p className="fine">Nothing in the bag yet.</p>
       ) : (
         bag.map((line, index) => {
           const item = merch.find((entry) => entry.id === line.merchId);
