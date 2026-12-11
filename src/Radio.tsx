@@ -140,6 +140,10 @@ export default function Radio({
   const now = queue.find((item) => item.videoId === nowId) ?? queue[0] ?? null;
   const embedQueue = startAt > 0 ? [...queue.slice(startAt), ...queue.slice(0, startAt)] : queue;
   const queueKey = `${mode}:${embedQueue.map((item) => item.videoId).join(",")}`;
+  // IDs actually loaded in the iframe right now. Player reports for anything else
+  // (e.g. the previous document still reporting during a src swap) are ignored.
+  const embedIdsRef = useRef<Set<string>>(new Set());
+  embedIdsRef.current = new Set(embedQueue.map((item) => item.videoId));
   const place = queue.findIndex((item) => item.videoId === now?.videoId);
   const position = place < 0 ? 1 : place + 1;
   queueRef.current = queue;
@@ -414,7 +418,7 @@ export default function Radio({
           postToPlayer(frame, "playVideo");
           return;
         }
-        setNowId(videoId);
+        if (embedIdsRef.current.has(videoId)) setNowId(videoId);
       }
       if (typeof info.currentTime === "number" && Date.now() >= ignoreUntil.current) {
         setCurrent(info.currentTime);
